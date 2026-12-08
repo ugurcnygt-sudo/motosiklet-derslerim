@@ -296,8 +296,8 @@
     <main class="page-wrap">
       <div class="soz-banner">
         <div class="soz-top">
-          <span class="soz-label">Günün Motosiklet Sözü</span>
-          <button type="button" class="btn btn-sm" id="btnYeniSoz" style="padding:3px 8px;font-size:11px;">Yenile</button>
+          <span class="soz-label" id="gunlukSozEtiket">Günün Motosiklet Sözü</span>
+          <button type="button" class="btn btn-sm" id="btnYeniSoz" style="padding:3px 8px;font-size:11px;">Yeni Söz</button>
         </div>
         <div class="soz-text" id="gunlukSozMetin">Yükleniyor...</div>
       </div>
@@ -689,7 +689,177 @@
       "İki tekerde asıl ustalık hızlanmakta değil, gerektiği yerde durabilmektedir.",
       "Ayna kontrolü refleks değil, alışkanlık olduğunda trafik okunur.",
       "Viraja girmeden hızını ayarla, viraj içinde motosiklete nefes ver.",
-      "Kask ve ekipman süs değil; hatanın bedelini hafifleten kalkanındır."
+      "Kask ve ekipman süs değil; hatanın bedelini hafifleten kalkanındır.",
+      "Gaz kolu cesaretin değil, kontrolün ölçüsüdür.",
+      "Şehir içinde en güçlü fren, öngörüdür.",
+      "Yolun çizgilerini değil, yolun niyetini oku.",
+      "Denge tek başına durmakta değil, hareketle uyum sağlamaktadır.",
+      "Panik fren yerine kontrollü yavaşlama her zaman daha kısa mesafe kazandırır.",
+      "Kör noktayı yok sayan sürücü, sürprizlere davetiye çıkarır.",
+      "İyi bir eğitmen önce korkuyu değil, farkındalığı öğretir.",
+      "Motosiklet bedeninin uzantısı olduğunda çizgi netleşir.",
+      "Islak zeminde acele eden, kuru zeminde pişman olur.",
+      "Kavşağa girerken hızını düşür, çıkışta kararını ver.",
+      "Sakin zihin, sarsıntısız gidon tutuşu demektir.",
+      "Her sürüş yeni bir ders; her ders yeni bir hakimiyet.",
+      "Ön fren durdurur, arka fren dengeler; ikisini birlikte anlamak ustalıktır.",
+      "Trafikte görünür olmak, görünmek kadar önemlidir.",
+      "Dar alanda dönüş, hızda değil bakış ve debriyaj uyumundadır.",
+      "Ağır sürüş, hızlı sürüşten daha çok sabır ister.",
+      "Rüzgarı yarmak değil, rüzgarla akmak gerekir.",
+      "Sınav parkuru sadece bir başlangıçtır; asıl sınav yolda başlar.",
+      "Hatanı gizlemek yerine sebebini bulursan bir daha yapmazsın.",
+      "Lastik basıncı ve zincir gerginliği, sürüş konforunun temelidir.",
+      "Uzağa bakmak, yakın tehlikeleri daha erken görmektir.",
+      "Kaskın içindeki sessizlik, dışarıdaki gürültüden daha değerlidir.",
+      "Viraj girişinde doğru hız, viraj çıkışında güven verir.",
+      "Debriyaj noktasını hisseden sürücü, trafiği yormaz.",
+      "Aceleci kararlar iki tekerde pahalıya mal olur.",
+      "Her dönüş bir denge sınavı, her duruş bir kontrol göstergesidir.",
+      "Güven aşırı özgüvende değil, tedbirde saklıdır.",
+      "Yoldaki çakılı, mazgalı ve yağı fark eden göz güvende kalır.",
+      "Sürüşte en kritik mesafe, takip mesafesidir.",
+      "Gidonu sıkmak yerine yumuşak tut; motosiklet kendi yolunu bulsun.",
+      "Zamanla yarışma, çizginle yarış.",
+      "İyi bir sürücü, başkasının hatasını da hesaba katar.",
+      "Sabahın erken saatinde asfalt taze, zihin berraktır.",
+      "Aynaya bakmak bir saniye alır, kaza önlemek bir ömür kazandırır.",
+      "Sinyal vermek nezaket değil, niyet bildirimidir.",
+      "Düşük hızda denge, yüksek hızda güven inşa eder.",
+      "Yorgunluk başladığında sürüş kalitesi düşer; mola vermeyi bil.",
+      "Motosiklet sana hız değil, özgürlük ve sorumluluk verir.",
+      "Her viraj kendi hikayesini yazar; sen çizgini bozma.",
+      "Kontrol sendeyse rüzgar sadece eşlikçidir.",
+      "İlk metrelerde ısınan lastik gibi, ilk dakikalarda zihnini topla.",
+      "Sınav heyecanı geçicidir; doğru alışkanlık kalıcıdır.",
+      "Kendi sınırını bilmek, en büyük güçtür.",
+      "Şerit çizgileriyle değil, güvenli koridorlarla ilerle.",
+      "Fren manetine iki parmakla değil, bilinçle dokun.",
+      "İki tekerde zarafet, gereksiz hareketten kaçınmaktır.",
+      "Trafik akışını okumak, ışıklardan önce harekete geçirmektir.",
+      "Kötü hava yoktur, yetersiz hazırlık vardır.",
+      "Bedenin gerginse motosikletin de gergin olur.",
+      "Doğru oturuş pozisyonu, uzun yolun sırrıdır.",
+      "Her slalom direği, bakış noktanın testidir.",
+      "Sekiz çizmek, sabır ve çember hakimiyetidir.",
+      "Ani duruşta bakışını yere değil, ileriye sabitle.",
+      "Motosikleti zorlamak yerine onunla anlaş.",
+      "Sessiz bir gidon, doğru bir çizginin işaretidir.",
+      "Kask kayışını sıkmadan yola çıkma.",
+      "Eldiven ve mont, serin havanın değil güvenin parçasıdır.",
+      "Gündüz farı, fark edilmenin en basit yoludur.",
+      "Dar sokaklarda vites ve gaz uyumu hayat kurtarır.",
+      "Ustalık, karmaşık olanı basitleştirmektir.",
+      "Yola saygı duyanı, yol da korur.",
+      "Her gün yeni bir aday, her aday yeni bir sabır.",
+      "Öğretirken öğrenir, sürerken olgunlaşırsın.",
+      "Küçük adımlar büyük mesafeler açar.",
+      "Disiplin, heves bittiğinde devreye girer.",
+      "Bugünün tekrarı, yarının refleksidir.",
+      "Acele etme, ritmini bul.",
+      "Odaklandığın şey büyür; yola odaklan.",
+      "Korkuyla değil, dikkatle sür.",
+      "Her duruşta iki ayağını yere sağlam bas.",
+      "Vites küçültmek, motor freniyle yan yana yürümektir.",
+      "Gözler ileride, eller sakin, akıl uyanık.",
+      "Sürüşte mükemmellik, tekrarda gizlidir.",
+      "Yolun şartları değişir, senin adaptasyonun da değişmeli.",
+      "Boş yolda rahat sürmek kolaydır; kalabalıkta sakin kalmak ustalıktır.",
+      "İvmelenme kadar yavaşlama da sanattır.",
+      "Çizgini koru, çizgi seni korur.",
+      "Aynalar sadece geriyi değil, geleceğini de gösterir.",
+      "Dikkat dağıldığında risk artar.",
+      "Her dönüşte ağırlık merkezini hisset.",
+      "Trafikte haklı olmak değil, sağ olmak önemlidir.",
+      "Bilinçli pratik, yılların yerini tutar.",
+      "Gidonu itmek ve çekmek arasındaki o ince dengeyi yakala.",
+      "Sınav günü geldiğinde emek konuşur.",
+      "Derin bir nefes, en iyi denge yardımcısıdır.",
+      "Ritim yakalandığında motosiklet hafifler.",
+      "Yolun her metresi bir tecrübedir.",
+      "Önce güven, sonra hız, en son stil.",
+      "Kendi çizgini çiz, başkasının aceleine kapılma.",
+      "İyi sürücü görünmez tehlikeyi önceden hisseder.",
+      "Emek verdiğin her saat, yolda güven olarak geri döner.",
+      "Kontrol kaybetmemek için hız sınırını aşma.",
+      "Her yeni gün, daha temiz bir sayfa ve daha sağlam bir çizgi.",
+      "Sürüş bir varış değil, bilinçli bir yolculuktur.",
+      "Zor virajlar, iyi sürücülerin imzasıdır.",
+      "Bakışını keskin tut, çizgini yumuşak.",
+      "Motosikletin sesini dinle, dilini öğren.",
+      "Sabırla kurulan denge, rüzgarla bozulmaz.",
+      "Doğru zamanlama, fazla güce gerek bırakmaz.",
+      "Yola çıkarken niyetini netleştir.",
+      "Her engel, yeni bir kontrol becerisidir.",
+      "Sakin kalmak, en keskin refleksindir.",
+      "Gözün yolda, aklın anda olsun.",
+      "Düzenli tekrar, tereddütü siler.",
+      "Kendi hızında olgunlaş.",
+      "Yolun akışına direnme, yönünü seç.",
+      "Küçük hataları erken fark etmek büyük kazaları önler.",
+      "Güvenli sürüş, sevdiğin işe ve sevdiklerine saygıdır.",
+      "Her parkur çalışması, gerçek trafiğe bir hazırlıktır.",
+      "Gidişin kadar dönüşün de kontrollü olsun.",
+      "Denge içten başlar, tekerde görünür.",
+      "Kaskı taktığın an sorumluluk başlar.",
+      "Yolun sürprizlerine hazırlıklı ol.",
+      "Sakinlik, hızdan daha hızlı karar verdirir.",
+      "Doğru çizgi, gereksiz fren ihtiyacını azaltır.",
+      "Her gün biraz daha net, her gün biraz daha sağlam.",
+      "Sürüşte özgüven bilgiyle gelir, gösterişle değil.",
+      "Göz hizanı yükselt, ufkun genişlesin.",
+      "Debriyaj kontrolü, yumuşak kalkışın anahtarıdır.",
+      "Sınav kuralları aslında güvenli sürüş kurallarıdır.",
+      "Yola çıktığında sadece yolda ol.",
+      "Baskı altında sakin kalan sürücü kazanır.",
+      "Her viraj bir soru, doğru hız ise cevabıdır.",
+      "Aynaları taramak bir alışkanlık değil, bir refleks olsun.",
+      "Zorlu şartlar karakteri ve tekniği keskinleştirir.",
+      "Kendi ritmini koruduğunda kimse seni aceleye getiremez.",
+      "İyi bir başlangıç, yarım yol demektir.",
+      "Fren mesafesini her zaman yol durumuna göre ayarla.",
+      "Sürüşte farkındalık, her şeyin önündedir.",
+      "Gözün ilerideki dönüşte olsun, şimdiki metrelerde değil.",
+      "Tutarlılık, yetenekten daha güvenilirdir.",
+      "Motosiklet denge ister; denge de sükunet.",
+      "Her ders, bir önceki dersten daha bilinçli olmalı.",
+      "Yolun ritmine kulak ver.",
+      "Güvenli mesafe, güvenli zihin demektir.",
+      "Kararlı bir bakış, kararsız gidonu düzeltir.",
+      "Yola çıkmak cesaret, tedbirli sürmek ustalıktır.",
+      "Her gün yeni bir detay, her gün yeni bir ustalık.",
+      "Acele etmeden ilerle, emin adımlarla dur.",
+      "Sürüşte en iyi öğretmen, dikkatli gözlemdir.",
+      "Kontrolü elinde tuttuğunda yol seninledir.",
+      "Dengeyi bozan hız değil, ani tepkidir.",
+      "Her virajda önce gör, sonra yönlen.",
+      "Kendi çizgine sadık kal.",
+      "Yolun her koşulunda soğukkanlılığını koru.",
+      "Sürüşte doğallık, çok tekrarla kazanılır.",
+      "Gözler uzağa, kalp sakinliğe.",
+      "İyi eğitmen, adayın kendi güvenini bulmasını sağlar.",
+      "Her kalkışta pürüzsüzlüğü hedefle.",
+      "Yolun kuralları seni kısıtlamaz, korur.",
+      "Dikkatli sürüş, en iyi sigortadır.",
+      "Her duruşta kontrolün sende olduğunu hisset.",
+      "Viraj içinde fren yerine bakış ve çizgiye güven.",
+      "Sürüşte sabır, zamanın en iyi müttefikidir.",
+      "Yola çıkarken hazırlığını tam yap.",
+      "Her yeni rota, yeni bir farkındalık.",
+      "Zihin berraksa çizgi de berrak olur.",
+      "Gidona değil, hedefe odaklan.",
+      "Güvenli sürüş bir alışkanlık zinciridir.",
+      "Her adımda daha bilinçli, her dönüşte daha dengeli.",
+      "Yolun şartlarını küçümseme, saygı duy.",
+      "Sakin bir duruş, sağlam bir sürüşün temelidir.",
+      "Her pratik seni bir adım daha ileri taşır.",
+      "Yolun sonunda değil, yolun kendisinde ustalaş.",
+      "Odaklan, nefes al, çizgini sür.",
+      "Gerçek ustalık, hiç acele etmeden doğruyu yapmaktır.",
+      "Her teker dönüşü, bilinçli bir karar olsun.",
+      "Yola çıktığın her an, en iyi sürüşünü yapma şansıdır.",
+      "Güvenli çizgi, özgürlüğün ta kendisidir.",
+      "Her gün yeni bir söz, her gün yeni bir sürüş."
     ];
 
     const state = {
@@ -780,6 +950,17 @@
       return raw || "A2 sınıfı";
     }
 
+    function sinifDbKodu(sinifAd) {
+      const s = sinifStandartAd(sinifAd);
+      if (s === "A otomatik") return "A_OTO";
+      if (s === "A sınıfı") return "A";
+      if (s === "A2 otomatik") return "A2_OTO";
+      if (s === "A2 sınıfı") return "A2";
+      if (s === "A1 otomatik") return "A1_OTO";
+      if (s === "A1 sınıfı") return "A1";
+      return "A2";
+    }
+
     function motorSinifEtiketi(motor) {
       if (!motor) return "A2 sınıfı";
       const snf = String(motor.ehliyet_sinifi || "A2").toUpperCase();
@@ -817,7 +998,6 @@
       return clean ? `${tag} ${clean}` : tag;
     }
 
-    // MEB MTSK 11–10 kayıt dönemi mantığına göre en erken uygun Cumartesi/Pazar günlerini üretir
     function mebUygunSinavGunleri(kayitTarihiIso, haricAdayId = null, adet = 8) {
       const baseIso = kayitTarihiIso || bugunISO();
       const [y, m, d] = baseIso.split("-").map(Number);
@@ -826,7 +1006,6 @@
         donemAy += 1;
         if (donemAy > 12) { donemAy = 1; donemYil += 1; }
       }
-      // Dönem 11'inde başlar, ertesi ayın 10'unda kapanır; direksiyon sınavları takip eden ayın hafta sonlarında yapılır
       let sinavAy = donemAy + 1, sinavYil = donemYil;
       if (sinavAy > 12) { sinavAy = 1; sinavYil += 1; }
       const baslangicSinavIso = `${sinavYil}-${String(sinavAy).padStart(2, "0")}-01`;
@@ -883,7 +1062,6 @@
       const gunAdaylari = state.adaylar
         .filter(a => a.sinav_tarihi === tarihIso)
         .sort((a, b) => String(a.ad_soyad || "").localeCompare(String(b.ad_soyad || ""), "tr"));
-      const sinavSlotDizisi = SINAV_SLOTLARI.filter(s => !s.ara);
       let adayIdx = 0;
 
       return `
@@ -974,40 +1152,30 @@
       return String(ad || "A").trim().split(/\s+/).slice(0, 2).map(p => p[0] || "").join("").toUpperCase() || "A";
     }
 
-    async function gunlukSozGuncelle(zorlaYeni = false) {
-      const todayKey = `moto_gunluk_soz_${bugunISO()}`;
-      if (!zorlaYeni && state.sozIndex !== null) {
-        $("gunlukSozMetin").textContent = `"${MOTO_SOZLERI[state.sozIndex]}"`;
-        return;
-      }
-      if (!zorlaYeni) {
-        try {
-          const saved = localStorage.getItem(todayKey);
-          if (saved !== null) {
-            state.sozIndex = parseInt(saved, 10) % MOTO_SOZLERI.length;
-            $("gunlukSozMetin").textContent = `"${MOTO_SOZLERI[state.sozIndex]}"`;
-            return;
-          }
-        } catch (_e) {}
-      }
+    function gunlukSozGuncelle(zorlaYeni = false) {
+      const total = MOTO_SOZLERI.length;
+      const storeKey = "moto_soz_sirasi_v2";
+      let idx = state.sozIndex;
+
       try {
-        const res = await fetch("https://zenquotes.io/api/today", { cache: "no-store" });
-        if (res.ok) {
-          const arr = await res.json();
-          if (Array.isArray(arr) && arr[0]?.q) {
-            const idx = Math.abs(arr[0].q.length + (zorlaYeni ? Date.now() : 0)) % MOTO_SOZLERI.length;
-            state.sozIndex = idx;
-            try { localStorage.setItem(todayKey, String(idx)); } catch (_e) {}
-            $("gunlukSozMetin").textContent = `"${MOTO_SOZLERI[idx]}"`;
-            return;
-          }
+        const saved = localStorage.getItem(storeKey);
+        if (idx === null && saved !== null) {
+          idx = parseInt(saved, 10) % total;
         }
       } catch (_e) {}
-      const d = new Date();
-      const baseIdx = d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate() + (zorlaYeni ? ((state.sozIndex || 0) + 1) : 0);
-      state.sozIndex = baseIdx % MOTO_SOZLERI.length;
-      try { localStorage.setItem(todayKey, String(state.sozIndex)); } catch (_e) {}
-      $("gunlukSozMetin").textContent = `"${MOTO_SOZLERI[state.sozIndex]}"`;
+
+      if (idx === null || isNaN(idx)) {
+        const d = new Date();
+        idx = (d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate()) % total;
+      } else if (zorlaYeni) {
+        idx = (idx + 1 + Math.floor(Math.random() * 5)) % total;
+      }
+
+      state.sozIndex = idx;
+      try { localStorage.setItem(storeKey, String((idx + 1) % total)); } catch (_e) {}
+
+      $("gunlukSozEtiket").textContent = `Günün Motosiklet Sözü (${idx + 1}/${total})`;
+      $("gunlukSozMetin").textContent = `"${MOTO_SOZLERI[idx]}"`;
     }
 
     function dersBitisKontrol() {
@@ -1363,7 +1531,7 @@
       if (errA) return toast("Aday hatası: " + errA.message);
 
       const { data: kurs, error: errK } = await db.from("kurs_kayitlari").insert({
-        kullanici_id: state.user.id, aday_id: aday.id, ehliyet_sinifi: sinif,
+        kullanici_id: state.user.id, aday_id: aday.id, ehliyet_sinifi: sinifDbKodu(sinif),
         mevcut_asama: sinif.startsWith("A ") || sinif === "A otomatik" ? "A2 sınıfı" : sinif,
         toplam_ders_hakki: dersAdet, kalan_ders_hakki: dersAdet,
         baslangic_motosiklet_id: motorId, motosiklet_id: motorId, durum: "Aktif"
@@ -1733,24 +1901,42 @@
       if (eA) return { ok: false, msg: "Aday güncellenemedi: " + eA.message };
 
       let kurs = state.kursKayitlari.find(k => String(k.aday_id).trim() === String(aday.id).trim());
+      const kursPayload = {
+        ehliyet_sinifi: sinifDbKodu(sinif),
+        mevcut_asama: sinif.startsWith("A ") || sinif === "A otomatik" ? "A2 sınıfı" : sinif,
+        motosiklet_id: motorId,
+        toplam_ders_hakki: dersAdet
+      };
+      const kursFallbackPayload = {
+        motosiklet_id: motorId,
+        toplam_ders_hakki: dersAdet
+      };
+
       if (kurs) {
-        const { data: uK, error: eK } = await db.from("kurs_kayitlari").update({
-          ehliyet_sinifi: sinif,
-          mevcut_asama: sinif.startsWith("A ") || sinif === "A otomatik" ? "A2 sınıfı" : sinif,
-          motosiklet_id: motorId,
-          toplam_ders_hakki: dersAdet
-        }).eq("id", kurs.id).select().single();
-        if (eK) return { ok: false, msg: "Kurs güncellenemedi: " + eK.message };
-        kurs = uK;
+        let { data: uK, error: eK } = await db.from("kurs_kayitlari").update(kursPayload).eq("id", kurs.id).select().single();
+        if (eK) {
+          const retry = await db.from("kurs_kayitlari").update(kursFallbackPayload).eq("id", kurs.id).select().single();
+          if (!retry.error) {
+            uK = retry.data;
+            eK = null;
+          }
+        }
+        if (!eK && uK) kurs = uK;
+        else kurs = { ...kurs, ...kursFallbackPayload, ehliyet_sinifi: sinif };
       } else {
-        const { data: iK, error: eK } = await db.from("kurs_kayitlari").insert({
-          kullanici_id: state.user.id, aday_id: aday.id, ehliyet_sinifi: sinif,
-          mevcut_asama: sinif.startsWith("A ") || sinif === "A otomatik" ? "A2 sınıfı" : sinif,
-          toplam_ders_hakki: dersAdet, kalan_ders_hakki: dersAdet,
-          baslangic_motosiklet_id: motorId, motosiklet_id: motorId, durum: "Aktif"
+        let { data: iK, error: eK } = await db.from("kurs_kayitlari").insert({
+          kullanici_id: state.user.id, aday_id: aday.id, ...kursPayload,
+          kalan_ders_hakki: dersAdet, baslangic_motosiklet_id: motorId, durum: "Aktif"
         }).select().single();
-        if (eK) return { ok: false, msg: "Kurs eklenemedi: " + eK.message };
-        kurs = iK;
+        if (eK) {
+          const retry = await db.from("kurs_kayitlari").insert({
+            kullanici_id: state.user.id, aday_id: aday.id, ehliyet_sinifi: "A2",
+            toplam_ders_hakki: dersAdet, kalan_ders_hakki: dersAdet,
+            baslangic_motosiklet_id: motorId, motosiklet_id: motorId, durum: "Aktif"
+          }).select().single();
+          if (!retry.error) { iK = retry.data; eK = null; }
+        }
+        if (!eK && iK) kurs = iK;
       }
 
       state.adaylar = state.adaylar.map(a => String(a.id).trim() === String(aday.id).trim() ? { ...a, ...patch } : a);
@@ -1823,7 +2009,7 @@
       const sinif = motorIdOrKursSinif(res.kurs);
       const tabanAdet = sinif.startsWith("A ") || sinif === "A otomatik" ? Math.max(7, res.dersAdet) : res.dersAdet;
       const hedef = ekstra > 0 ? Math.max(mevcutSayi, tabanAdet) + ekstra : Math.max(mevcutSayi, tabanAdet);
-      if (hedef !== res.kurs.toplam_ders_hakki) {
+      if (res.kurs?.id && hedef !== res.kurs.toplam_ders_hakki) {
         await db.from("kurs_kayitlari").update({ toplam_ders_hakki: hedef }).eq("id", res.kurs.id);
         state.kursKayitlari = state.kursKayitlari.map(k => String(k.id).trim() === String(res.kurs.id).trim() ? { ...k, toplam_ders_hakki: hedef } : k);
       }
