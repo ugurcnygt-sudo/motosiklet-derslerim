@@ -728,7 +728,7 @@
     }
 
     function motorSinifi(motorId) {
-      const m = state.motosikletler.find(x => String(x.id) === String(motorId));
+      const m = state.motosikletler.find(x => String(x.id).trim() === String(motorId).trim());
       return motorSinifEtiketi(m);
     }
 
@@ -766,7 +766,7 @@
       if (sinavAy > 12) { sinavAy = 1; sinavYil += 1; }
       const enErkenSinavTarihi = aday.sinav_tarihi || `${sinavYil}-${String(sinavAy).padStart(2, "0")}-05`;
 
-      const kurs = state.kursKayitlari.find(k => String(k.aday_id) === String(aday.id));
+      const kurs = state.kursKayitlari.find(k => String(k.aday_id).trim() === String(aday.id).trim());
       const sinif = motorIdOrKursSinif(kurs);
       const baraj = sinif.startsWith("A ") || sinif === "A otomatik" ? 7 : 6;
       const dersTamam = dList.length >= baraj;
@@ -786,10 +786,10 @@
 
     function fotoAnahtari(adayId) {
       const uid = state.user?.id || "anon";
-      return `motosiklet_aday_foto_${uid}_${String(adayId)}`;
+      return `motosiklet_aday_foto_${uid}_${String(adayId).trim()}`;
     }
     function adayFotoGetir(adayId) {
-      const keyStr = String(adayId);
+      const keyStr = String(adayId).trim();
       if (state.fotoCache[keyStr]) return state.fotoCache[keyStr];
       try {
         const val = localStorage.getItem(fotoAnahtari(keyStr)) || "";
@@ -800,7 +800,7 @@
       }
     }
     function adayFotoKaydet(adayId, dataUrl) {
-      const keyStr = String(adayId);
+      const keyStr = String(adayId).trim();
       if (dataUrl) state.fotoCache[keyStr] = dataUrl;
       else delete state.fotoCache[keyStr];
       try {
@@ -891,7 +891,7 @@
     function dersAsamaVeMotor(sinif, dersSiraNo, seciliMotorId, adayId = null) {
       const s = sinifStandartAd(sinif);
       if (s === "A sınıfı" || s === "A otomatik") {
-        const aday = adayId ? state.adaylar.find(a => String(a.id) === String(adayId)) : null;
+        const aday = adayId ? state.adaylar.find(a => String(a.id).trim() === String(adayId).trim()) : null;
         const eh = aday ? mevcutEhliyetBilgisi(aday.notlar) : { sinif: "YOK" };
         const a2DersSayisi = eh.sinif === "A2" ? 1 : 3;
         if (dersSiraNo < a2DersSayisi) {
@@ -1068,14 +1068,14 @@
       if (!esnek && saatNum === 16 && isBilmeyen) return false;
 
       const tum = [...state.dersler.filter(d => d.durum !== "İPTAL EDİLDİ"), ...taslak];
-      if (tum.some(d => d.ders_tarihi === tarih && String(d.aday_id) === String(adayId))) return false;
+      if (tum.some(d => d.ders_tarihi === tarih && String(d.aday_id).trim() === String(adayId).trim())) return false;
 
       const ayniSaat = tum.filter(d => d.ders_tarihi === tarih && String(d.baslangic_saati).slice(0, 5) === saat);
       if (ayniSaat.length >= 3) return false;
-      if (motorId && ayniSaat.some(d => String(d.motosiklet_id) === String(motorId))) return false;
+      if (motorId && ayniSaat.some(d => String(d.motosiklet_id).trim() === String(motorId).trim())) return false;
 
       const mevcutBilmeyen = ayniSaat.filter(d => {
-        const ad = state.adaylar.find(x => String(x.id) === String(d.aday_id));
+        const ad = state.adaylar.find(x => String(x.id).trim() === String(d.aday_id).trim());
         return bilmeyenMi(ad);
       }).length;
       if (isBilmeyen && mevcutBilmeyen >= 1) return false;
@@ -1106,8 +1106,8 @@
     }
 
     function dersPlanUret(aday, basTarih, hedefAdet, motorId, istenenGunler, kursObj = null) {
-      const kurs = kursObj || state.kursKayitlari.find(k => String(k.aday_id) === String(aday.id));
-      const mevcut = state.dersler.filter(d => String(d.aday_id) === String(aday.id) && d.durum !== "İPTAL EDİLDİ");
+      const kurs = kursObj || state.kursKayitlari.find(k => String(k.aday_id).trim() === String(aday.id).trim());
+      const mevcut = state.dersler.filter(d => String(d.aday_id).trim() === String(aday.id).trim() && d.durum !== "İPTAL EDİLDİ");
       const sinif = motorId ? motorSinifi(motorId) : sinifStandartAd(kurs?.ehliyet_sinifi || "A2");
       const kesinHedef = sinif.startsWith("A ") || sinif === "A otomatik" ? Math.max(7, hedefAdet) : hedefAdet;
       const eklenecekAdet = Math.max(0, kesinHedef - mevcut.length);
@@ -1224,11 +1224,11 @@
     };
 
     function adayWpGonder(adayId) {
-      const aday = state.adaylar.find(a => String(a.id) === String(adayId));
+      const aday = state.adaylar.find(a => String(a.id).trim() === String(adayId).trim());
       if (!aday) return;
-      const dersler = state.dersler.filter(d => String(d.aday_id) === String(aday.id) && d.durum !== "İPTAL EDİLDİ")
+      const dersler = state.dersler.filter(d => String(d.aday_id).trim() === String(aday.id).trim() && d.durum !== "İPTAL EDİLDİ")
         .sort((a, b) => `${a.ders_tarihi} ${a.baslangic_saati}`.localeCompare(`${b.ders_tarihi} ${b.baslangic_saati}`));
-      const kurs = state.kursKayitlari.find(k => String(k.aday_id) === String(aday.id));
+      const kurs = state.kursKayitlari.find(k => String(k.aday_id).trim() === String(aday.id).trim());
       const sinif = motorIdOrKursSinif(kurs);
       const satirlar = dersler.map((d, i) => `${i + 1}. ${d.ders_tarihi} (${gunAdi(d.ders_tarihi)}) – ${String(d.baslangic_saati).slice(0, 5)}${d.asama ? ` [${sinifStandartAd(d.asama)}]` : ""}`);
       const msg = [
@@ -1242,7 +1242,7 @@
     }
 
     function sinavGectiWpGonder(adayId) {
-      const aday = state.adaylar.find(a => String(a.id) === String(adayId));
+      const aday = state.adaylar.find(a => String(a.id).trim() === String(adayId).trim());
       if (!aday) return;
       const egitmen = state.ayarlar.egitmen_adi || "Uğurcan Yiğit";
       const yorumLink = (state.ayarlar.google_yorum_linki || "").trim();
@@ -1268,20 +1268,24 @@
         .sort((a, b) => String(a.ad_soyad || "").localeCompare(String(b.ad_soyad || ""), "tr"));
 
       $("adayKartlari").innerHTML = list.map(a => {
-        const kurs = state.kursKayitlari.find(k => String(k.aday_id) === String(a.id));
+        const kurs = state.kursKayitlari.find(k => String(k.aday_id).trim() === String(a.id).trim());
         const sinif = motorIdOrKursSinif(kurs);
         const foto = adayFotoGetir(a.id);
         const avatarHtml = foto
-          ? `<img class="aday-avatar" src="${foto}" alt="${a.ad_soyad}" />`
+          ? `<img class="aday-avatar" src="${foto}" alt="${a.ad_soyad || "Aday"}" />`
           : `<div class="aday-avatar">${basHarfler(a.ad_soyad)}</div>`;
         return `
-          <div class="aday-square" onclick="profilAc('${String(a.id)}')">
+          <div class="aday-square" data-aday-kart-id="${String(a.id)}">
             ${avatarHtml}
-            <div class="aday-name">${a.ad_soyad}</div>
+            <div class="aday-name">${a.ad_soyad || "İsimsiz Aday"}</div>
             <span class="tag">${sinif}</span>
           </div>
         `;
       }).join("") || `<div class="card sub" style="grid-column:1/-1;">${state.gecmisMod ? "Geçmiş aday bulunmuyor." : "Güncel aday bulunmuyor."}</div>`;
+
+      document.querySelectorAll("[data-aday-kart-id]").forEach(el => {
+        el.onclick = () => profilAc(el.getAttribute("data-aday-kart-id"));
+      });
     }
 
     function profilPanelAc(panelId) {
@@ -1308,16 +1312,28 @@
     $("boxBtnPlanli").onclick = () => profilPanelAc("panelPlanli");
     $("boxBtnIslenen").onclick = () => profilPanelAc("panelIslenen");
 
-    window.profilAc = (id) => {
-      state.seciliAdayId = String(id);
+    window.profilAc = async (id) => {
+      const cleanId = String(id || "").trim();
+      if (!cleanId) return toast("Geçersiz aday seçimi.");
+      state.seciliAdayId = cleanId;
       state.pGunler = [];
       openView("adaylar");
       $("adayListeBolumu").classList.add("hidden");
       $("adayProfilBolumu").classList.remove("hidden");
       $("fotoSecimPaneli").classList.add("hidden");
       profilPanelAc(state.acikProfilPanel || "panelDuzenle");
-      renderProfil(state.seciliAdayId);
+
+      let aday = state.adaylar.find(a => String(a.id).trim() === cleanId);
+      if (!aday && state.user) {
+        const { data } = await db.from("adaylar").select("*").eq("id", cleanId).maybeSingle();
+        if (data) {
+          aday = data;
+          state.adaylar.push(data);
+        }
+      }
+      renderProfil(cleanId);
     };
+
     $("btnProfilGeri").onclick = () => {
       state.seciliAdayId = null;
       $("adayProfilBolumu").classList.add("hidden");
@@ -1332,7 +1348,7 @@
 
     function fotoDosyaIsle(e) {
       const file = e.target.files?.[0];
-      const aktifId = String(state.seciliAdayId || "");
+      const aktifId = String(state.seciliAdayId || "").trim();
       if (!file) { toast("Dosya seçilmedi."); return; }
       if (!aktifId) { toast("Aday kimliği bulunamadı."); return; }
       toast("Fotoğraf işleniyor...");
@@ -1412,7 +1428,7 @@
     };
 
     function guncelleProfilManuelSlotBilgi() {
-      const aday = state.adaylar.find(a => String(a.id) === String(state.seciliAdayId));
+      const aday = state.adaylar.find(a => String(a.id).trim() === String(state.seciliAdayId).trim());
       const tarih = $("pManuelTarih").value || bugunISO();
       const saat = $("pManuelSaat").value || "14:00";
       const motorId = $("pManuelMotor").value || null;
@@ -1428,14 +1444,18 @@
     $("pManuelMotor").onchange = guncelleProfilManuelSlotBilgi;
 
     function renderProfil(id) {
-      const aday = state.adaylar.find(a => String(a.id) === String(id)) || {
-        id: String(id), ad_soyad: "Aday", telefon: "", surus_seviyesi: "BİLİYOR", notlar: "", arsivlendi: false
-      };
-      const kurs = state.kursKayitlari.find(k => String(k.aday_id) === String(aday.id));
+      const cleanId = String(id || "").trim();
+      const aday = state.adaylar.find(a => String(a.id).trim() === cleanId);
+      if (!aday) {
+        $("profilOzet").innerHTML = `<div class="tag tag-err">Aday kaydı bulunamadı (ID: ${cleanId}). Geri dönüp yeniden deneyin.</div>`;
+        return;
+      }
+
+      const kurs = state.kursKayitlari.find(k => String(k.aday_id).trim() === String(aday.id).trim());
       const motorId = kurs?.motosiklet_id || kurs?.baslangic_motosiklet_id || "";
-      const motor = state.motosikletler.find(m => String(m.id) === String(motorId));
+      const motor = state.motosikletler.find(m => String(m.id).trim() === String(motorId).trim());
       const sinif = motor ? motorSinifEtiketi(motor) : sinifStandartAd(kurs?.ehliyet_sinifi || "A2");
-      const dList = state.dersler.filter(d => String(d.aday_id) === String(aday.id) && d.durum !== "İPTAL EDİLDİ");
+      const dList = state.dersler.filter(d => String(d.aday_id).trim() === String(aday.id).trim() && d.durum !== "İPTAL EDİLDİ");
       const varsayilanAdet = sinif.startsWith("A ") || sinif === "A otomatik" ? 7 : 6;
       const eh = mevcutEhliyetBilgisi(aday.notlar);
       const donem = sinavDonemBilgisi(aday, dList);
@@ -1455,7 +1475,7 @@
               ${eh.muafESinav ? `<span class="tag tag-ok">Mevcut Ehliyet: ${eh.sinif} (Yazılı e-Sınav Muaf)</span>` : `<span class="tag tag-warn">Yazılı e-Sınav Gerekli</span>`}
               <span class="tag ${donem.girebilir ? "tag-ok" : "tag-warn"}">${donem.girebilir ? "Dönem Sınavına Girebilir" : "Dönem Sınavına Henüz Giremez"}</span>
             </div>
-            <div class="sub" style="margin-top:4px;">${donem.sebep}</div>
+            <div class="sub" style="margin-top:4px;">Tel: ${aday.telefon || "-"} • ${donem.sebep}</div>
           </div>
         </div>
       `;
@@ -1531,7 +1551,7 @@
       const { error: eA } = await db.from("adaylar").update(patch).eq("id", aday.id);
       if (eA) return { ok: false, msg: "Aday güncellenemedi: " + eA.message };
 
-      let kurs = state.kursKayitlari.find(k => String(k.aday_id) === String(aday.id));
+      let kurs = state.kursKayitlari.find(k => String(k.aday_id).trim() === String(aday.id).trim());
       if (kurs) {
         const { data: uK, error: eK } = await db.from("kurs_kayitlari").update({
           ehliyet_sinifi: sinif,
@@ -1552,11 +1572,11 @@
         kurs = iK;
       }
 
-      state.adaylar = state.adaylar.map(a => String(a.id) === String(aday.id) ? { ...a, ...patch } : a);
+      state.adaylar = state.adaylar.map(a => String(a.id).trim() === String(aday.id).trim() ? { ...a, ...patch } : a);
       if (kurs) {
-        const exists = state.kursKayitlari.some(k => String(k.id) === String(kurs.id));
+        const exists = state.kursKayitlari.some(k => String(k.id).trim() === String(kurs.id).trim());
         state.kursKayitlari = exists
-          ? state.kursKayitlari.map(k => String(k.id) === String(kurs.id) ? kurs : k)
+          ? state.kursKayitlari.map(k => String(k.id).trim() === String(kurs.id).trim() ? kurs : k)
           : [kurs, ...state.kursKayitlari];
       }
 
@@ -1565,11 +1585,11 @@
 
     async function manuelDersEkleKayit(adayId, tarih, saat, asama, motorId) {
       if (!state.user) return toast("Önce giriş yapın.");
-      const aday = state.adaylar.find(a => String(a.id) === String(adayId));
+      const aday = state.adaylar.find(a => String(a.id).trim() === String(adayId).trim());
       if (!aday) return toast("Aday seçin.");
       const gun = tarih || bugunISO();
       if (haftaSonuMu(gun)) return toast("Hafta sonu ders eklenemez.");
-      const kurs = state.kursKayitlari.find(k => String(k.aday_id) === String(aday.id));
+      const kurs = state.kursKayitlari.find(k => String(k.aday_id).trim() === String(aday.id).trim());
       const secMotor = motorId || kurs?.motosiklet_id || null;
       const hr = String(saat || "14:00").slice(0, 5);
 
@@ -1607,24 +1627,24 @@
       if (!confirm("Bu dersi silmek istiyor musun?")) return;
       const { error } = await db.from("dersler").delete().eq("id", dersId);
       if (error) return toast("Silinemedi: " + error.message);
-      state.dersler = state.dersler.filter(d => String(d.id) !== String(dersId));
+      state.dersler = state.dersler.filter(d => String(d.id).trim() !== String(dersId).trim());
       toast("Ders silindi.");
       renderAll();
     };
 
     async function profilOtoPlan(ekstra = 0) {
-      const aday = state.adaylar.find(a => String(a.id) === String(state.seciliAdayId));
+      const aday = state.adaylar.find(a => String(a.id).trim() === String(state.seciliAdayId).trim());
       if (!aday) return;
       const res = await profilKaydetIc(aday, false);
       if (!res.ok) return toast(res.msg);
 
-      const mevcutSayi = state.dersler.filter(d => String(d.aday_id) === String(aday.id) && d.durum !== "İPTAL EDİLDİ").length;
+      const mevcutSayi = state.dersler.filter(d => String(d.aday_id).trim() === String(aday.id).trim() && d.durum !== "İPTAL EDİLDİ").length;
       const sinif = motorIdOrKursSinif(res.kurs);
       const tabanAdet = sinif.startsWith("A ") || sinif === "A otomatik" ? Math.max(7, res.dersAdet) : res.dersAdet;
       const hedef = ekstra > 0 ? Math.max(mevcutSayi, tabanAdet) + ekstra : Math.max(mevcutSayi, tabanAdet);
       if (hedef !== res.kurs.toplam_ders_hakki) {
         await db.from("kurs_kayitlari").update({ toplam_ders_hakki: hedef }).eq("id", res.kurs.id);
-        state.kursKayitlari = state.kursKayitlari.map(k => String(k.id) === String(res.kurs.id) ? { ...k, toplam_ders_hakki: hedef } : k);
+        state.kursKayitlari = state.kursKayitlari.map(k => String(k.id).trim() === String(res.kurs.id).trim() ? { ...k, toplam_ders_hakki: hedef } : k);
       }
 
       const taslak = dersPlanUret(res.aday, $("pBasTarih").value || bugunISO(), hedef, res.motorId, [...state.pGunler], res.kurs);
@@ -1637,10 +1657,10 @@
     }
 
     window.telafiEkle = async (adayId, tarih) => {
-      const aday = state.adaylar.find(a => String(a.id) === String(adayId));
+      const aday = state.adaylar.find(a => String(a.id).trim() === String(adayId).trim());
       if (!aday) return;
-      const kurs = state.kursKayitlari.find(k => String(k.aday_id) === String(aday.id));
-      const mevcutSayi = state.dersler.filter(d => String(d.aday_id) === String(aday.id) && d.durum !== "İPTAL EDİLDİ").length;
+      const kurs = state.kursKayitlari.find(k => String(k.aday_id).trim() === String(aday.id).trim());
+      const mevcutSayi = state.dersler.filter(d => String(d.aday_id).trim() === String(aday.id).trim() && d.durum !== "İPTAL EDİLDİ").length;
       const taslak = dersPlanUret(aday, gunEkle(tarih, 1), mevcutSayi + 1, kurs?.motosiklet_id || null, [], kurs);
       if (!taslak.length) return toast("Telafi için uygun saat bulunamadı.");
       const row = { ...taslak[0], ders_tipi: "Telafi", birim_ucret: 0 };
@@ -1664,7 +1684,7 @@
     $("pOzelSaat").onchange = guncelleOzelUyari;
 
     $("btnProfilKaydet").onclick = async () => {
-      const aday = state.adaylar.find(a => String(a.id) === String(state.seciliAdayId));
+      const aday = state.adaylar.find(a => String(a.id).trim() === String(state.seciliAdayId).trim());
       if (!aday) return;
       const res = await profilKaydetIc(aday);
       if (!res.ok) return toast(res.msg);
@@ -1676,7 +1696,7 @@
     $("btnProfilGectiWp").onclick = () => { if (state.seciliAdayId) sinavGectiWpGonder(state.seciliAdayId); };
     $("btnProfilEkstra").onclick = () => profilOtoPlan(1);
     $("btnProfilArsiv").onclick = async () => {
-      const aday = state.adaylar.find(a => String(a.id) === String(state.seciliAdayId));
+      const aday = state.adaylar.find(a => String(a.id).trim() === String(state.seciliAdayId).trim());
       if (!aday) return;
       const res = await profilKaydetIc(aday, true);
       if (!res.ok) return toast(res.msg);
@@ -1685,7 +1705,7 @@
       renderAll();
     };
     $("btnProfilAktifYap").onclick = async () => {
-      const aday = state.adaylar.find(a => String(a.id) === String(state.seciliAdayId));
+      const aday = state.adaylar.find(a => String(a.id).trim() === String(state.seciliAdayId).trim());
       if (!aday) return;
       const res = await profilKaydetIc(aday, false);
       if (!res.ok) return toast(res.msg);
@@ -1694,7 +1714,7 @@
     };
 
     $("btnProfilOzelKaydet").onclick = async () => {
-      const aday = state.adaylar.find(a => String(a.id) === String(state.seciliAdayId));
+      const aday = state.adaylar.find(a => String(a.id).trim() === String(state.seciliAdayId).trim());
       if (!aday) return;
       const tarih = $("pOzelTarih").value || bugunISO();
       const saat = $("pOzelSaat").value || "21:00";
@@ -1718,11 +1738,11 @@
     };
 
     window.durumDegistir = async (dersId, durum) => {
-      const ders = state.dersler.find(d => String(d.id) === String(dersId));
+      const ders = state.dersler.find(d => String(d.id).trim() === String(dersId).trim());
       if (!ders) return;
       const { error } = await db.from("dersler").update({ durum }).eq("id", dersId);
       if (error) return toast("Durum güncellenemedi: " + error.message);
-      state.dersler = state.dersler.map(d => String(d.id) === String(dersId) ? { ...d, durum } : d);
+      state.dersler = state.dersler.map(d => String(d.id).trim() === String(dersId).trim() ? { ...d, durum } : d);
 
       if (durum === "GELMEDİ" && confirm("Aday gelmedi (dersi yandı). Ücretsiz telafi dersi eklensin mi?")) {
         await telafiEkle(ders.aday_id, ders.ders_tarihi);
@@ -1884,8 +1904,8 @@
 
       $("takListe").innerHTML = dGun.length
         ? `<div class="compact-grid">` + dGun.map(d => {
-          const ad = state.adaylar.find(a => String(a.id) === String(d.aday_id));
-          const m = state.motosikletler.find(x => String(x.id) === String(d.motosiklet_id));
+          const ad = state.adaylar.find(a => String(a.id).trim() === String(d.aday_id).trim());
+          const m = state.motosikletler.find(x => String(x.id).trim() === String(d.motosiklet_id).trim());
           const snf = sinifStandartAd(d.asama || motorSinifEtiketi(m));
           return `<div class="compact-slot"><div><b>${String(d.baslangic_saati).slice(0, 5)}</b> <span style="font-weight:700;text-decoration:underline;cursor:pointer;" onclick="profilAc('${d.aday_id}')">${ad?.ad_soyad || "Aday"}</span> <span class="tag">${snf}</span></div><button type="button" class="btn btn-red btn-sm" style="padding:3px 7px;" onclick="dersSil('${d.id}')">×</button></div>`;
         }).join("") + `</div>`
@@ -1893,8 +1913,8 @@
 
       if (state.periyot === "gun") {
         const tabloVeri = dGun.map(d => {
-          const ad = state.adaylar.find(a => String(a.id) === String(d.aday_id));
-          const m = state.motosikletler.find(x => String(x.id) === String(d.motosiklet_id));
+          const ad = state.adaylar.find(a => String(a.id).trim() === String(d.aday_id).trim());
+          const m = state.motosikletler.find(x => String(x.id).trim() === String(d.motosiklet_id).trim());
           return {
             saat: String(d.baslangic_saati).slice(0, 5),
             ad: ad?.ad_soyad || "Aday",
@@ -1912,8 +1932,8 @@
         const hDers = state.dersler.filter(d => d.ders_tarihi >= start && d.ders_tarihi <= end && d.durum !== "İPTAL EDİLDİ")
           .sort((a, b) => `${a.ders_tarihi} ${a.baslangic_saati}`.localeCompare(`${b.ders_tarihi} ${b.baslangic_saati}`));
         const tabloVeri = hDers.map(d => {
-          const ad = state.adaylar.find(a => String(a.id) === String(d.aday_id));
-          const m = state.motosikletler.find(x => String(x.id) === String(d.motosiklet_id));
+          const ad = state.adaylar.find(a => String(a.id).trim() === String(d.aday_id).trim());
+          const m = state.motosikletler.find(x => String(x.id).trim() === String(d.motosiklet_id).trim());
           return {
             tarih: `${d.ders_tarihi.slice(5)} ${gunAdi(d.ders_tarihi).slice(0, 3)}`,
             saat: String(d.baslangic_saati).slice(0, 5),
@@ -1932,8 +1952,8 @@
         const aDers = state.dersler.filter(d => String(d.ders_tarihi || "").startsWith(ym) && d.durum !== "İPTAL EDİLDİ")
           .sort((a, b) => `${a.ders_tarihi} ${a.baslangic_saati}`.localeCompare(`${b.ders_tarihi} ${b.baslangic_saati}`));
         const tabloVeri = aDers.map(d => {
-          const ad = state.adaylar.find(a => String(a.id) === String(d.aday_id));
-          const m = state.motosikletler.find(x => String(x.id) === String(d.motosiklet_id));
+          const ad = state.adaylar.find(a => String(a.id).trim() === String(d.aday_id).trim());
+          const m = state.motosikletler.find(x => String(x.id).trim() === String(d.motosiklet_id).trim());
           return {
             tarih: d.ders_tarihi.slice(5),
             saat: String(d.baslangic_saati).slice(0, 5),
@@ -1961,8 +1981,8 @@
       const eklenecek = [];
       for (const hr of saatlerCalisma().filter(s => parseInt(s, 10) <= 20)) {
         for (const a of state.adaylar.filter(x => !x.arsivlendi)) {
-          const kurs = state.kursKayitlari.find(k => String(k.aday_id) === String(a.id));
-          const mevcutSayi = state.dersler.filter(d => String(d.aday_id) === String(a.id) && d.durum !== "İPTAL EDİLDİ").length + eklenecek.filter(x => String(x.aday_id) === String(a.id)).length;
+          const kurs = state.kursKayitlari.find(k => String(k.aday_id).trim() === String(a.id).trim());
+          const mevcutSayi = state.dersler.filter(d => String(d.aday_id).trim() === String(a.id).trim() && d.durum !== "İPTAL EDİLDİ").length + eklenecek.filter(x => String(x.aday_id).trim() === String(a.id).trim()).length;
           const sinif = motorIdOrKursSinif(kurs);
           const { asama, motorId: secMotor } = dersAsamaVeMotor(sinif, mevcutSayi, kurs?.motosiklet_id || null, a.id);
           if (slotUygunMu(iso, hr, secMotor, a.id, a, eklenecek, false)) {
@@ -1984,9 +2004,9 @@
     };
 
     $("btnOnizle").onclick = () => {
-      const aday = state.adaylar.find(a => String(a.id) === String($("planAday").value));
+      const aday = state.adaylar.find(a => String(a.id).trim() === String($("planAday").value).trim());
       if (!aday) return toast("Aday seç.");
-      const kurs = state.kursKayitlari.find(k => String(k.aday_id) === String(aday.id));
+      const kurs = state.kursKayitlari.find(k => String(k.aday_id).trim() === String(aday.id).trim());
       const sinif = motorIdOrKursSinif(kurs);
       const hedef = sinif.startsWith("A ") || sinif === "A otomatik" ? Math.max(7, kurs?.toplam_ders_hakki || 7) : (kurs?.toplam_ders_hakki || 6);
       state.onizleme = dersPlanUret(aday, $("planTarih").value || bugunISO(), hedef, kurs?.motosiklet_id || null, [], kurs);
@@ -2033,7 +2053,7 @@
     }
     window.motorDurum = async (id, durum) => {
       await db.from("motosikletler").update({ durum }).eq("id", id);
-      state.motosikletler = state.motosikletler.map(m => String(m.id) === String(id) ? { ...m, durum } : m);
+      state.motosikletler = state.motosikletler.map(m => String(m.id).trim() === String(id).trim() ? { ...m, durum } : m);
       renderAll();
     };
 
@@ -2041,8 +2061,8 @@
       const aktifAdaylar = state.adaylar
         .filter(a => !a.arsivlendi)
         .map(a => {
-          const kurs = state.kursKayitlari.find(k => String(k.aday_id) === String(a.id));
-          const dList = state.dersler.filter(d => String(d.aday_id) === String(a.id) && d.durum !== "İPTAL EDİLDİ");
+          const kurs = state.kursKayitlari.find(k => String(k.aday_id).trim() === String(a.id).trim());
+          const dList = state.dersler.filter(d => String(d.aday_id).trim() === String(a.id).trim() && d.durum !== "İPTAL EDİLDİ");
           const kalan = dList.filter(d => d.durum === "PLANLANDI");
           const sinif = motorIdOrKursSinif(kurs);
           const eh = mevcutEhliyetBilgisi(a.notlar);
@@ -2084,7 +2104,7 @@
     $("btnSinavListesiWp").onclick = () => wpAc(state.ayarlar.kurs_telefon, state.sinavWpMetin || $("sinavWpMetin").value);
 
     $("btnSgEkle").onclick = async () => {
-      const ad = state.adaylar.find(a => String(a.id) === String($("sgAday").value));
+      const ad = state.adaylar.find(a => String(a.id).trim() === String($("sgAday").value).trim());
       const row = {
         kullanici_id: state.user.id, aday_id: ad?.id || null, aday_adi: ad?.ad_soyad || "Sınav Grubu",
         sinav_tarihi: $("sgTarih").value || bugunISO(), baslangic_saati: $("sgSaat").value || "07:00 - 16:00 (10s)",
@@ -2102,7 +2122,7 @@
 
     function renderOzelDersler() {
       $("ozelListe").innerHTML = state.ozelDersler.length ? state.ozelDersler.map(o => {
-        const ad = state.adaylar.find(a => String(a.id) === String(o.aday_id));
+        const ad = state.adaylar.find(a => String(a.id).trim() === String(o.aday_id).trim());
         const pay = Number(o.egitmen_payi_tutar || (Number(o.ucret || 0) * 0.3));
         return `<div class="list-item"><b>${ad?.ad_soyad || "Aday"}</b> • ${o.ders_tarihi} (${String(o.saat || "21:00").slice(0, 5)}) <span class="tag tag-ok">Alınan: ${fmtTL(o.ucret)}</span><div class="sub">Senin %30: <b>${fmtTL(pay)}</b> • Kurs %70: <b>${fmtTL(Number(o.ucret || 0) - pay)}</b></div></div>`;
       }).join("") : `<div class="sub">Kayıtlı özel ders yok.</div>`;
@@ -2238,7 +2258,7 @@
       $("homeDateLabel").textContent = bugun;
       const dBugun = state.dersler.filter(d => d.ders_tarihi === bugun && d.durum !== "İPTAL EDİLDİ");
       $("homeBugunListe").innerHTML = dBugun.length ? dBugun.map(d => {
-        const ad = state.adaylar.find(a => String(a.id) === String(d.aday_id));
+        const ad = state.adaylar.find(a => String(a.id).trim() === String(d.aday_id).trim());
         return `<div class="list-item"><b>${String(d.baslangic_saati).slice(0, 5)}</b> — <span style="cursor:pointer;text-decoration:underline;" onclick="profilAc('${d.aday_id}')">${ad?.ad_soyad || "Aday"}</span></div>`;
       }).join("") : "Bugün planlanmış ders yok.";
 
