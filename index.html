@@ -21,10 +21,7 @@
       --border: #dce4f0;
       --green: #16a34a;
       --green-dark: #15803d;
-      --green-soft: #eefbf2;
       --blue-soft: #eaf1fc;
-      --amber-soft: #fff7e6;
-      --purple-soft: #f4efff;
       --red-soft: #fee2e2;
       --red-fg: #b91c1c;
     }
@@ -34,7 +31,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 92px;
+      padding-bottom: 94px;
       font-size: 14px;
     }
 
@@ -50,6 +47,8 @@
       justify-content: space-between;
       color: #fff;
       padding: 4px 2px 10px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
     .brand-left { display: flex; align-items: center; gap: 10px; }
     .brand-logo-box {
@@ -145,7 +144,10 @@
       display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: center;
       background: #f8faff; border: 1px solid #e2eaf6; border-radius: 14px; padding: 10px 12px;
     }
-    @media (max-width: 600px) { .prog-strip { grid-template-columns: 1fr 1fr; } .prog-strip .prog-all-btn { grid-column: 1 / -1; justify-self: end; } }
+    @media (max-width: 600px) {
+      .prog-strip { grid-template-columns: 1fr 1fr; }
+      .prog-strip .prog-all-btn { grid-column: 1 / -1; justify-self: end; }
+    }
     .prog-col { border-right: 1px solid #dbe4f2; padding-right: 8px; }
     .prog-col:last-of-type { border-right: none; }
     .prog-head { font-size: 13px; font-weight: 800; color: var(--navy-bar); display: flex; align-items: center; gap: 5px; }
@@ -291,7 +293,6 @@
   </style>
 </head>
 <body>
-  <!-- ÜST LACİVERT BAR + 5 MENÜ -->
   <header class="top-hero">
     <div class="hero-wrap">
       <div class="brand-bar">
@@ -315,7 +316,6 @@
         </div>
       </div>
 
-      <!-- ÜST 5 MENÜ -->
       <div class="top-grid-5" id="topMenu">
         <button class="top-tile" data-view="sinav-gorevleri">
           <svg viewBox="0 0 24 24" fill="#d97706" stroke="#b45309" stroke-width="1.6"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
@@ -341,7 +341,6 @@
     </div>
   </header>
 
-  <!-- GİRİŞ KUTUSU -->
   <div id="authBox" class="page-wrap" style="max-width:420px;margin-top:20px;">
     <div class="card">
       <div class="card-head"><span class="card-title-row">Eğitmen Girişi</span><span class="tag">Supabase</span></div>
@@ -355,10 +354,8 @@
     </div>
   </div>
 
-  <!-- UYGULAMA EKRANLARI -->
   <div id="mainApp" class="hidden">
     <main class="page-wrap">
-      <!-- ANA EKRAN (GÖRSEL DÜZENİNE BİREBİR) -->
       <section id="view-ana" class="view-section">
         <div class="banner-card">
           <div class="banner-title">Hedefinize <em>birlikte</em> ulaşalım...</div>
@@ -372,7 +369,6 @@
           </svg>
         </div>
 
-        <!-- GÜNLÜK PROGRAMIM KARTI -->
         <div class="card">
           <div class="card-head">
             <div class="card-title-row">
@@ -395,7 +391,6 @@
           <div id="homeTodayExtra" class="sub" style="margin-top:8px;"></div>
         </div>
 
-        <!-- AYLIK KAZANCIM KARTI -->
         <div class="earn-card">
           <div class="card-head" style="margin-bottom:6px;">
             <div class="card-title-row">
@@ -435,7 +430,6 @@
           </button>
         </div>
 
-        <!-- HIZLI MENÜ KARTLARI -->
         <div class="quick-row-card purple" onclick="openView('sinav-listesi')">
           <div class="quick-left">
             <span style="font-size:22px;">🏆</span>
@@ -469,7 +463,6 @@
         </div>
       </section>
 
-      <!-- ADAYLAR & PROFİL -->
       <section id="view-adaylar" class="view-section hidden">
         <div id="adayListeBolumu">
           <div class="card">
@@ -563,7 +556,6 @@
         </div>
       </section>
 
-      <!-- TAKVİM & GÜNLÜK PROGRAM -->
       <section id="view-takvim" class="view-section hidden">
         <div class="card">
           <div class="card-head">
@@ -582,7 +574,6 @@
         <div class="card"><label>Kursa Gönderilecek Günlük Program Metni</label><textarea id="kursMesajKutusu" readonly></textarea></div>
       </section>
 
-      <!-- DERS PLANLAMA -->
       <section id="view-planlama" class="view-section hidden">
         <div class="card">
           <div class="card-head"><span class="card-title-row">Otomatik Ders Planlama</span><span class="tag">Ön İzlemeli</span></div>
@@ -598,7 +589,6 @@
         </div>
       </section>
 
-      <!-- MOTOSİKLETLER -->
       <section id="view-motorlar" class="view-section hidden">
         <div class="card">
           <div class="card-title-row" style="margin-bottom:8px;">Motosiklet Ekle</div>
@@ -615,13 +605,11 @@
         <div class="card"><div class="card-title-row" style="margin-bottom:8px;">Kayıtlı Motosikletler</div><div id="motorListesi"></div></div>
       </section>
 
-      <!-- SINAV LİSTESİ -->
       <section id="view-sinav-listesi" class="view-section hidden">
         <div class="card"><div class="card-title-row">Sınav Listesi</div><div class="sub">10 kişilik gruplar • Sınıf önceliği: A1 → A2 → A2_OTO → A</div></div>
         <div id="sinavGruplari"></div>
       </section>
 
-      <!-- GİRECEĞİM SINAVLAR -->
       <section id="view-sinav-gorevleri" class="view-section hidden">
         <div class="card">
           <div class="card-title-row" style="margin-bottom:8px;">Gireceğim Sınavlar</div>
@@ -636,17 +624,14 @@
         <div class="card"><div class="card-title-row" style="margin-bottom:8px;">Sınav Görevlerim</div><div id="sgListe"></div></div>
       </section>
 
-      <!-- ÖZEL DERSLER -->
       <section id="view-ozel-dersler" class="view-section hidden">
         <div class="card"><div class="card-title-row" style="margin-bottom:8px;">Özel Dersler & %30 / %70 Paylaşım</div><div id="ozelDersListesi" class="sub">Yükleniyor...</div></div>
       </section>
 
-      <!-- KAZANÇLARIM -->
       <section id="view-kazanclarim" class="view-section hidden">
         <div class="card"><div class="card-title-row" style="margin-bottom:8px;">Kazançlarım</div><div id="kazancDetay" class="sub">Yükleniyor...</div></div>
       </section>
 
-      <!-- RAPORLAR -->
       <section id="view-raporlar" class="view-section hidden">
         <div class="card">
           <div class="card-head"><span class="card-title-row">Raporlar</span><button class="btn btn-wp btn-sm" id="btnRaporWp">WhatsApp'ta Paylaş</button></div>
@@ -654,7 +639,6 @@
         </div>
       </section>
 
-      <!-- AYARLAR -->
       <section id="view-ayarlar" class="view-section hidden">
         <div class="card">
           <div class="card-title-row" style="margin-bottom:8px;">Ayarlar</div>
@@ -671,7 +655,6 @@
       </section>
     </main>
 
-    <!-- ALT SABİT 5 MENÜ -->
     <nav class="bottom-nav" id="bottomMenu">
       <button class="b-btn" data-view="motorlar">
         <svg viewBox="0 0 24 24"><circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M12 17h3l2-5h-5l-2-4H7"/><path d="M15 7h3l1 3"/></svg>
