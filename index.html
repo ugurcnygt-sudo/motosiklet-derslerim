@@ -31,14 +31,14 @@
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 94px;
+      padding-bottom: 96px;
       font-size: 14px;
     }
 
     /* ÜST LACİVERT ALAN */
     .top-hero {
       background: linear-gradient(180deg, var(--navy-top) 0%, var(--navy-mid) 68%, var(--bg) 100%);
-      padding: calc(10px + env(safe-area-inset-top)) 14px 6px;
+      padding: calc(18px + env(safe-area-inset-top)) 14px 8px;
     }
     .hero-wrap { max-width: 980px; margin: 0 auto; }
     .brand-bar {
@@ -284,7 +284,7 @@
     .b-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; }
 
     .toast {
-      position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%);
+      position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%);
       background: var(--navy-dark); color: #fff; border: 1px solid rgba(255,255,255,0.2);
       padding: 10px 15px; border-radius: 12px; font-size: 12.5px; font-weight: 600;
       z-index: 99; display: none; max-width: 92vw;
@@ -375,7 +375,7 @@
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
               <span>Günlük Programım</span>
             </div>
-            <span class="date-chip" id="homeDateChip">Bugün: 08 Aralık, Salı</span>
+            <span class="date-chip" id="homeDateChip">Bugün</span>
           </div>
           <div class="prog-strip" id="homeProgStrip">
             <div class="prog-col">
@@ -395,7 +395,7 @@
           <div class="card-head" style="margin-bottom:6px;">
             <div class="card-title-row">
               <span>💰</span>
-              <span>Aylık Kazancım <small id="earnMonthLabel" style="font-weight:600;color:var(--muted);">(Aralık 2026)</small></span>
+              <span>Aylık Kazancım <small id="earnMonthLabel" style="font-weight:600;color:var(--muted);"></small></span>
             </div>
             <button class="outline-pill-btn" style="background:#f3fbf6;border-color:#86efac;color:#15803d;" onclick="openView('kazanclarim')">Detaylı Rapor &gt;</button>
           </div>
@@ -593,10 +593,18 @@
         <div class="card">
           <div class="card-title-row" style="margin-bottom:8px;">Motosiklet Ekle</div>
           <div class="grid-2">
-            <div><label>Marka</label><input type="text" id="mMarka" placeholder="Yamaha" /></div>
-            <div><label>Model</label><input type="text" id="mModel" placeholder="MT-25" /></div>
-            <div><label>Plaka</label><input type="text" id="mPlaka" placeholder="34 ABC 123" /></div>
-            <div><label>Ehliyet Sınıfı</label><select id="mSinif"><option value="A1">A1</option><option value="A2" selected>A2</option><option value="A2_OTO">A2_OTO</option><option value="A">A</option></select></div>
+            <div><label>Marka</label><input type="text" id="mMarka" placeholder="Honda" /></div>
+            <div><label>Model</label><input type="text" id="mModel" placeholder="Hornet 750" /></div>
+            <div><label>Plaka</label><input type="text" id="mPlaka" placeholder="34 AND 58" /></div>
+            <div>
+              <label>Ehliyet Sınıfı</label>
+              <select id="mSinif">
+                <option value="A1">A1</option>
+                <option value="A2" selected>A2</option>
+                <option value="A2_OTO">A2_OTO</option>
+                <option value="A">A</option>
+              </select>
+            </div>
             <div><label>Güncel Km</label><input type="number" id="mKm" value="12000" /></div>
             <div><label>Bakim Aralığı (Km)</label><input type="number" id="mBakimAralik" value="5000" /></div>
           </div>
@@ -705,7 +713,7 @@
       el.textContent = msg;
       el.style.display = "block";
       clearTimeout(window.__tt);
-      window.__tt = setTimeout(() => { el.style.display = "none"; }, 3000);
+      window.__tt = setTimeout(() => { el.style.display = "none"; }, 3200);
     }
 
     function fmtTL(val) {
@@ -763,12 +771,18 @@
 
     $("btnLogin").onclick = async () => {
       $("loginErr").textContent = "";
-      const { error } = await db.auth.signInWithPassword({ email: $("loginEmail").value.trim(), password: $("loginPass").value });
+      const email = $("loginEmail").value.trim();
+      const password = $("loginPass").value;
+      if (!email || !password) { $("loginErr").textContent = "E-posta ve şifre girin."; return; }
+      const { error } = await db.auth.signInWithPassword({ email, password });
       if (error) $("loginErr").textContent = error.message;
     };
     $("btnRegister").onclick = async () => {
       $("loginErr").textContent = "";
-      const { error } = await db.auth.signUp({ email: $("loginEmail").value.trim(), password: $("loginPass").value });
+      const email = $("loginEmail").value.trim();
+      const password = $("loginPass").value;
+      if (!email || !password) { $("loginErr").textContent = "E-posta ve şifre girin."; return; }
+      const { error } = await db.auth.signUp({ email, password });
       if (error) $("loginErr").textContent = error.message;
       else toast("Kayıt oluşturuldu.");
     };
@@ -1030,22 +1044,24 @@
       const kurs = state.kursKayitlari.find(k => String(k.aday_id) === String(aday.id));
       const motorId = $("pMotor").value || kurs?.motosiklet_id || null;
       if (cakismaVarMi(tarih, saat, motorId, aday.id, aday.surus_seviyesi || "BILMIYOR", [])) return toast("Bu saatte çakışma var.");
-      await db.from("dersler").insert({
+      const { error } = await db.from("dersler").insert({
         kullanici_id: state.user.id, kurs_kayit_id: kurs?.id || null, aday_id: aday.id, motosiklet_id: motorId,
         ders_tarihi: tarih, baslangic_saati: saat, bitis_saati: String((parseInt(saat.split(":")[0], 10) + 1) % 24).padStart(2, "0") + ":00",
         asama: kurs?.mevcut_asama === "A" ? "A" : "A2", ders_tipi: "Normal", durum: "PLANLANDI", birim_ucret: state.ayarlar.normal_ders_ucreti || 380
       });
+      if (error) return toast("Kayıt başarısız: " + error.message);
       toast("Ders eklendi."); await yukleVeriler();
     };
     $("btnProfilOzelEkle").onclick = async () => {
       const aday = state.adaylar.find(a => String(a.id) === String(state.seciliAdayId));
       if (!aday) return;
       const ucret = parseFloat($("pOzelUcret").value) || 0, oran = parseFloat(state.ayarlar.ozel_ders_egitmen_payi) || 30;
-      await db.from("ozel_dersler").insert({
+      const { error } = await db.from("ozel_dersler").insert({
         kullanici_id: state.user.id, aday_id: aday.id, ders_tarihi: $("pOzelTarih").value || bugunISO(),
         saat: $("pOzelSaat").value || "14:00", ucret, egitmen_payi_oran: oran,
         egitmen_payi_tutar: Number(((ucret * oran) / 100).toFixed(2)), odeme_durumu: "ÖDENMEDİ", teslim_durumu: "KURSA VERİLMEDİ"
       });
+      if (error) return toast("Kayıt başarısız: " + error.message);
       toast("Özel ders kaydedildi."); await yukleVeriler();
     };
     $("btnProfilGecmiseTasi").onclick = async () => {
@@ -1137,7 +1153,15 @@
       state.onizlemeDersleri = dersTaslaklariUret(aday, $("planBasTarih").value || bugunISO(), kurs?.toplam_ders_hakki || 6, kurs?.motosiklet_id || null, []);
       $("planOnizlemeKutusu").innerHTML = state.onizlemeDersleri.length ? state.onizlemeDersleri.map((d, i) => `<div class="list-item"><b>${i + 1}. Ders:</b> ${d.ders_tarihi} • ${d.baslangic_saati}</div>`).join("") : `<div class="sub">Yeni ders planı gerekmiyor.</div>`;
     };
+    $("btnOnizlemeOnayla").onclick = async () => {
+      if (!state.onizlemeDersleri.length) return toast("Önce ön izleme oluştur.");
+      await db.from("dersler").insert(state.onizlemeDersleri);
+      state.onizlemeDersleri = []; $("planOnizlemeKutusu").innerHTML = "";
+      toast("Plan onaylandı ve kaydedildi."); await yukleVeriler();
+    };
+
     $("btnMotorKaydet").onclick = async () => {
+      if (!state.user) return toast("Önce giriş yapın.");
       const marka = $("mMarka").value.trim(), model = $("mModel").value.trim(), plaka = $("mPlaka").value.trim().toUpperCase();
       if (!marka || !model || !plaka) return toast("Marka, model ve plaka gir.");
       const sinif = $("mSinif").value;
@@ -1150,15 +1174,12 @@
       $("mMarka").value = ""; $("mModel").value = ""; $("mPlaka").value = "";
       toast("Motor kaydedildi."); await yukleVeriler();
     };
-      if (error) return toast("Kayıt başarısız: " + error.message);
-      $("mMarka").value = ""; $("mModel").value = ""; $("mPlaka").value = "";
-      toast("Motor kaydedildi."); await yukleVeriler();
-    };
+
     function renderMotorlar() {
       $("motorListesi").innerHTML = state.motosikletler.length ? state.motosikletler.map(m => `
         <div class="list-item">
           <div class="card-head" style="margin-bottom:0;">
-            <div><b>${m.marka} ${m.model}</b> <span class="tag">${m.plaka}</span> <span class="tag tag-ok">${m.ehliyet_sinifi}</span><div class="sub">Km: ${m.guncel_km || 0} • Durum: <b>${m.durum || "Aktif"}</b></div></div>
+            <div><b>${m.marka} ${m.model}</b> <span class="tag">${m.plaka}</span> <span class="tag tag-ok">${m.ehliyet_sinifi}</span><div class="sub">Km: ${m.guncel_km || 0} • Vites: ${m.vites_tipi || "MANUEL"} • Durum: <b>${m.durum || "Aktif"}</b></div></div>
             <button class="btn btn-sm" onclick="motorDurumDegistir('${m.id}','${m.durum === "Bakimda" ? "Aktif" : "Bakimda"}')">${m.durum === "Bakimda" ? "Kullanıma Aç" : "Bakıma Al"}</button>
           </div>
         </div>
@@ -1189,11 +1210,12 @@
 
     $("btnSgEkle").onclick = async () => {
       const aday = state.adaylar.find(a => String(a.id) === String($("sgAdaySec").value));
-      await db.from("sinav_gorevleri").insert({
+      const { error } = await db.from("sinav_gorevleri").insert({
         kullanici_id: state.user.id, aday_id: aday?.id || null, aday_adi: aday?.ad_soyad || "Aday",
         sinav_tarihi: $("sgTarih").value || bugunISO(), baslangic_saati: $("sgSaat").value || "09:00",
         ucret: parseFloat($("sgUcret").value) || 1200, sonuc: "BEKLİYOR"
       });
+      if (error) return toast("Kayıt başarısız: " + error.message);
       toast("Görev eklendi."); await yukleVeriler();
     };
     function renderSinavGorevleri() {
