@@ -1333,27 +1333,47 @@
     function fotoDosyaIsle(e) {
       const file = e.target.files?.[0];
       const aktifId = String(state.seciliAdayId || "");
-      if (!file || !aktifId) return;
+      if (!file) { toast("Dosya seçilmedi."); return; }
+      if (!aktifId) { toast("Aday kimliği bulunamadı."); return; }
+      toast("Fotoğraf işleniyor...");
       const reader = new FileReader();
+      reader.onerror = () => toast("Fotoğraf dosyası okunamadı.");
       reader.onload = () => {
+        const rawUrl = String(reader.result || "");
+        if (!rawUrl.startsWith("data:image")) {
+          toast("Geçersiz görsel formatı.");
+          return;
+        }
         const img = new Image();
+        img.onerror = () => {
+          adayFotoKaydet(aktifId, rawUrl);
+          $("fotoSecimPaneli").classList.add("hidden");
+          toast("Fotoğraf eklendi.");
+          renderProfil(aktifId);
+          renderAdaylar();
+        };
         img.onload = () => {
-          const c = document.createElement("canvas");
-          const maxSide = 420;
-          let w = img.width, h = img.height;
-          if (w > h && w > maxSide) { h = Math.round((h * maxSide) / w); w = maxSide; }
-          else if (h >= w && h > maxSide) { w = Math.round((w * maxSide) / h); h = maxSide; }
-          c.width = w; c.height = h;
-          const ctx = c.getContext("2d");
-          ctx.drawImage(img, 0, 0, w, h);
-          const dataUrl = c.toDataURL("image/jpeg", 0.78);
-          adayFotoKaydet(aktifId, dataUrl);
+          try {
+            const c = document.createElement("canvas");
+            const maxSide = 420;
+            let w = img.width || 300, h = img.height || 300;
+            if (w > h && w > maxSide) { h = Math.round((h * maxSide) / w); w = maxSide; }
+            else if (h >= w && h > maxSide) { w = Math.round((w * maxSide) / h); h = maxSide; }
+            c.width = w; c.height = h;
+            const ctx = c.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = c.toDataURL("image/jpeg", 0.78);
+            const finalUrl = (dataUrl && dataUrl.length > 100 && dataUrl !== "data:,") ? dataUrl : rawUrl;
+            adayFotoKaydet(aktifId, finalUrl);
+          } catch (_err) {
+            adayFotoKaydet(aktifId, rawUrl);
+          }
           $("fotoSecimPaneli").classList.add("hidden");
           toast("Profil fotoğrafı güncellendi.");
           renderProfil(aktifId);
           renderAdaylar();
         };
-        img.src = reader.result;
+        img.src = rawUrl;
       };
       reader.readAsDataURL(file);
       e.target.value = "";
