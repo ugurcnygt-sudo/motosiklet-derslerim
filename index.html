@@ -598,7 +598,7 @@
             <div><label>Plaka</label><input type="text" id="mPlaka" placeholder="34 ABC 123" /></div>
             <div><label>Ehliyet Sınıfı</label><select id="mSinif"><option value="A1">A1</option><option value="A2" selected>A2</option><option value="A2_OTO">A2_OTO</option><option value="A">A</option></select></div>
             <div><label>Güncel Km</label><input type="number" id="mKm" value="12000" /></div>
-            <div><label>Bakım Aralığı (Km)</label><input type="number" id="mBakimAralik" value="5000" /></div>
+            <div><label>Bakim Aralığı (Km)</label><input type="number" id="mBakimAralik" value="5000" /></div>
           </div>
           <button class="btn btn-navy btn-sm" id="btnMotorKaydet" style="margin-top:10px;">Motor Kaydet</button>
         </div>
@@ -1144,13 +1144,14 @@
       toast("Plan onaylandı ve kaydedildi."); await yukleVeriler();
     };
 
-    $("btnMotorKaydet").onclick = async () => {
+        $("btnMotorKaydet").onclick = async () => {
       const marka = $("mMarka").value.trim(), model = $("mModel").value.trim(), plaka = $("mPlaka").value.trim().toUpperCase();
       if (!marka || !model || !plaka) return toast("Marka, model ve plaka gir.");
-      await db.from("motosikletler").insert({
+      const { error } = await db.from("motosikletler").insert({
         kullanici_id: state.user.id, marka, model, plaka, ehliyet_sinifi: $("mSinif").value,
-        guncel_km: parseInt($("mKm").value, 10) || 0, bakım_araligi: parseInt($("mBakimAralik").value, 10) || 5000, durum: "Aktif"
+        guncel_km: parseInt($("mKm").value, 10) || 0, bakim_araligi: parseInt($("mBakimAralik").value, 10) || 5000, durum: "Aktif"
       });
+      if (error) return toast("Kayıt başarısız: " + error.message);
       $("mMarka").value = ""; $("mModel").value = ""; $("mPlaka").value = "";
       toast("Motor kaydedildi."); await yukleVeriler();
     };
