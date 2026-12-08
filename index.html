@@ -1745,5 +1745,27 @@
 
     initAuth();
   </script>
+<button type="button" onclick="wpHizliGonder()" style="padding:10px 14px;background:#16a34a;color:#fff;border:none;border-radius:7px;font-weight:700;margin:8px 0;">
+  WhatsApp'tan Gönder
+</button>
+<script>
+  function wpHizliGonder() {
+    const aday = typeof seciliAday === "function" ? seciliAday() : (state?.adaylar?.[0] || null);
+    if (!aday) return alert("Önce aday seç.");
+    const dersler = (state?.dersler || [])
+      .filter(d => d.aday_id === aday.id && d.durum !== "İPTAL EDİLDİ")
+      .slice(0, 6)
+      .map((d, i) => `${i + 1}. Gün: ${d.ders_tarihi} | Saat: ${d.baslangic_saati || d.saat_dilimi || ""}`);
+    const mesaj = [
+      `Merhaba, ben motosiklet eğitmeni Uğurcan YİĞİT. Aşağıda ${aday.ad_soyad} adına ait 6 derslik ders programı bulunmaktadır:`,
+      "",
+      ...dersler,
+      "",
+      `Yukarıdaki ders gün ve saatlerinin size uygun olduğunu ve ders programını kabul ettiğinizi onaylıyorsanız, bu mesaja "Onaylıyorum" yazmanız yeterlidir.`
+    ].join("\n");
+    const tel = (aday.telefon || "").replace(/\D/g, "").replace(/^0/, "90");
+    window.open(`https://wa.me/${tel.startsWith("90") ? tel : "90" + tel}?text=${encodeURIComponent(mesaj)}`, "_blank");
+  }
+</script>
 </body>
 </html>
