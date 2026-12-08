@@ -1137,20 +1137,19 @@
       state.onizlemeDersleri = dersTaslaklariUret(aday, $("planBasTarih").value || bugunISO(), kurs?.toplam_ders_hakki || 6, kurs?.motosiklet_id || null, []);
       $("planOnizlemeKutusu").innerHTML = state.onizlemeDersleri.length ? state.onizlemeDersleri.map((d, i) => `<div class="list-item"><b>${i + 1}. Ders:</b> ${d.ders_tarihi} • ${d.baslangic_saati}</div>`).join("") : `<div class="sub">Yeni ders planı gerekmiyor.</div>`;
     };
-    $("btnOnizlemeOnayla").onclick = async () => {
-      if (!state.onizlemeDersleri.length) return toast("Önce ön izleme oluştur.");
-      await db.from("dersler").insert(state.onizlemeDersleri);
-      state.onizlemeDersleri = []; $("planOnizlemeKutusu").innerHTML = "";
-      toast("Plan onaylandı ve kaydedildi."); await yukleVeriler();
-    };
-
-        $("btnMotorKaydet").onclick = async () => {
+    $("btnMotorKaydet").onclick = async () => {
       const marka = $("mMarka").value.trim(), model = $("mModel").value.trim(), plaka = $("mPlaka").value.trim().toUpperCase();
       if (!marka || !model || !plaka) return toast("Marka, model ve plaka gir.");
+      const sinif = $("mSinif").value;
+      const vitesTipi = sinif === "A2_OTO" ? "OTOMATIK" : "MANUEL";
       const { error } = await db.from("motosikletler").insert({
-        kullanici_id: state.user.id, marka, model, plaka, ehliyet_sinifi: $("mSinif").value,
+        kullanici_id: state.user.id, marka, model, plaka, ehliyet_sinifi: sinif, vites_tipi: vitesTipi,
         guncel_km: parseInt($("mKm").value, 10) || 0, bakim_araligi: parseInt($("mBakimAralik").value, 10) || 5000, durum: "Aktif"
       });
+      if (error) return toast("Kayıt başarısız: " + error.message);
+      $("mMarka").value = ""; $("mModel").value = ""; $("mPlaka").value = "";
+      toast("Motor kaydedildi."); await yukleVeriler();
+    };
       if (error) return toast("Kayıt başarısız: " + error.message);
       $("mMarka").value = ""; $("mModel").value = ""; $("mPlaka").value = "";
       toast("Motor kaydedildi."); await yukleVeriler();
