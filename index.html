@@ -731,7 +731,7 @@
       <section id="view-sinav-gorevleri" class="view-section hidden">
         <div class="card weekend">
           <div class="card-head">
-            <span class="card-title">Gireceğim Sınavlar (08:30 Başlangıç • 45 dk/Aday • 07:00 Mesai)</span>
+            <span class="card-title">Gireceğim Sınavlar (08:30 Başlangıç • 45 dk/Aday • 12:15–13:00 Mola • 07:00 Mesai)</span>
             <span class="tag" id="sgSaatUcretRozet">380 TL / Saat</span>
           </div>
           <div class="grid-2">
@@ -857,12 +857,14 @@
       { key: "Pazartesi", idx: 1 }, { key: "Salı", idx: 2 }, { key: "Carsamba", idx: 3 },
       { key: "Persembe", idx: 4 }, { key: "Cuma", idx: 5 }, { key: "Cumartesi", idx: 6 }, { key: "Pazar", idx: 0 }
     ];
+    // 08:30 başlangıç, her aday 45 dk; 12:15 - 13:00 mola; 13:00'da başlayıp 16:00 - 16:45 ile 10. aday biter
     const SINAV_SLOTLARI = [
       { bas: "08:30", bit: "09:15", ara: false },
       { bas: "09:15", bit: "10:00", ara: false },
       { bas: "10:00", bit: "10:45", ara: false },
       { bas: "10:45", bit: "11:30", ara: false },
-      { bas: "12:00", bit: "13:00", ara: true },
+      { bas: "11:30", bit: "12:15", ara: false },
+      { bas: "12:15", bit: "13:00", ara: true },
       { bas: "13:00", bit: "13:45", ara: false },
       { bas: "13:45", bit: "14:30", ara: false },
       { bas: "14:30", bit: "15:15", ara: false },
@@ -1291,12 +1293,12 @@
 
       return `
         <div style="margin-top:8px;font-size:11.5px;font-weight:800;color:var(--navy-bar);">
-          ${tarihIso} (${gunAdi(tarihIso)}) — 45 Dakikalık Sınav Saatleri (Nizami & Kayıt Sırasına Göre)
+          ${tarihIso} (${gunAdi(tarihIso)}) — 45 Dakikalık Sınav Saatleri (12:15–13:00 Mola)
         </div>
         <div class="saat-slot-grid">
           ${SINAV_SLOTLARI.map(slot => {
             if (slot.ara) {
-              return `<div class="saat-slot-chip mola"><span>${slot.bas} - ${slot.bit}</span><span>Öğle Molası</span></div>`;
+              return `<div class="saat-slot-chip mola"><span>${slot.bas} - ${slot.bit}</span><span>Mola (Sınav Yok)</span></div>`;
             }
             const atanmis = gunAdaylari[adayIdx] || null;
             adayIdx++;
@@ -1768,8 +1770,6 @@
       renderGunChips("pGunPills", state.pGunler, "togglePGun");
     };
 
-    // 16:00 dış parkur, 17:00+ okul bahçesi/iç parkur:
-    // Bilen adayda en fazla 2 (üst sınır 3) ders 16:00 olabilir; diğer dersler 17:00+ olmalıdır.
     function slotUygunMu(tarih, saat, motorId, adayId, adayObj, taslak = [], maxSaat16 = 2) {
       if (haftaSonuMu(tarih)) return false;
       const saatNum = parseInt(saat.split(":")[0], 10);
@@ -1874,7 +1874,6 @@
 
       const isBilmeyen = bilmeyenMi(aday);
       const kalanDersSayisi = eklenecekAdet;
-      // Bilen adaylarda en fazla 2 ders (çok gerekirse 3) 16:00'a; kalan dersler 17:00+ okul bahçesine
       const hedef16Limit = isBilmeyen ? 0 : Math.min(2, Math.max(0, kalanDersSayisi - 2));
       let atanan16Sayisi = mevcut.filter(d => parseInt(String(d.baslangic_saati).slice(0, 2), 10) === 16).length;
 
@@ -1902,7 +1901,6 @@
         }
       }
 
-      // Eğer okul bahçesi saatleri (17:00+) dolduysa ve bilen adayda henüz 3'ü geçmediyse 16:00'ı yedek olarak aç
       if (taslak.length < eklenecekAdet && !isBilmeyen) {
         for (const tarih of adayHavuzu) {
           if (taslak.length >= eklenecekAdet) break;
@@ -2861,20 +2859,22 @@
       const saatUcret = ozelSaatUcreti !== null && ozelSaatUcreti !== undefined
         ? Math.max(0, Number(ozelSaatUcreti) || 0)
         : (Number(state.ayarlar.normal_ders_ucreti) || 380);
-      const sinavBasDk = 8 * 60 + 30;
-      const mesaiBasDk = 7 * 60;
-      const molaBasDk = 12 * 60;
-      const molaBitDk = 13 * 60;
+      const sinavBasDk = 8 * 60 + 30;   // 08:30
+      const mesaiBasDk = 7 * 60;        // 07:00
+      const molaBasDk = 12 * 60 + 15;   // 12:15
+      const molaBitDk = 13 * 60;        // 13:00
       const adayDk = 45;
 
       const siraliAdaylar = nizamiSinavAdaylariniSirala(state.adaylar.filter(a => !a.arsivlendi));
       let curDk = sinavBasDk;
       const satirlar = [];
+      let molaEklendi = false;
 
       for (let i = 0; i < n; i++) {
-        if (curDk === molaBasDk) {
-          satirlar.push({ sira: "-", adayAdi: "ÖĞLE MOLASI", sinifMotor: "-", saatAraligi: "12:00 - 13:00", durum: "Mola (Ücrete Dahil)", mola: true });
-          curDk = molaBitDk;
+        if (!molaEklendi && curDk >= molaBasDk) {
+          satirlar.push({ sira: "-", adayAdi: "MOLA (SINAV YOK)", sinifMotor: "-", saatAraligi: "12:15 - 13:00", durum: "Mola", mola: true });
+          curDk = Math.max(curDk, molaBitDk);
+          molaEklendi = true;
         }
         const aObj = siraliAdaylar[i];
         const adayAdi = aObj ? aObj.ad_soyad : `Aday ${i + 1}`;
@@ -2911,7 +2911,7 @@
 
       $("sgCanliOzet").innerHTML = `
         <div><b>Mesai Hesabı (07:00'den Son Aday Bitişine Kadar):</b> ${h.mesaiAraligi} = <b>${h.toplamSaat} saat</b></div>
-        <div><b>Sınav Akışı:</b> 08:30 başlangıç, her aday <b>45 dk</b> (son aday <b>${h.sinavBitisSaat}</b>'de biter; 12:00–13:00 mola dahil)</div>
+        <div><b>Sınav Akışı:</b> 08:30 başlangıç, her aday <b>45 dk</b> • <b>12:15–13:00 mola</b> • 13:00'da devam, son aday en geç <b>16:00–16:45</b> (<b>${h.sinavBitisSaat}</b> bitiş)</div>
         <div style="margin-top:4px;font-size:14.5px;"><b>Toplam Ücret:</b> ${fmtTL(h.ucret)} (${h.saatUcret} TL/saat) • Kaydedildiğinde maaşa otomatik eklenir</div>
       `;
 
