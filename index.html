@@ -1408,8 +1408,9 @@
     $("pManuelMotor").onchange = guncelleProfilManuelSlotBilgi;
 
     function renderProfil(id) {
-      const aday = state.adaylar.find(a => String(a.id) === String(id));
-      if (!aday) return;
+      const aday = state.adaylar.find(a => String(a.id) === String(id)) || {
+        id: String(id), ad_soyad: "Aday", telefon: "", surus_seviyesi: "BİLİYOR", notlar: "", arsivlendi: false
+      };
       const kurs = state.kursKayitlari.find(k => String(k.aday_id) === String(aday.id));
       const motorId = kurs?.motosiklet_id || kurs?.baslangic_motosiklet_id || "";
       const motor = state.motosikletler.find(m => String(m.id) === String(motorId));
