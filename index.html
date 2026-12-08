@@ -145,20 +145,20 @@
       <div class="brand-bar">
         <div class="brand-left">
           <span class="brand-title">Motosiklet Derslerim</span>
-          <span class="status-pill" id="connStatus">Bağlanıyor...</span>
+          <span class="status-pill" id="connStatus">Hazır</span>
         </div>
         <div class="row">
-          <button class="btn btn-sm" id="btnHome">Ana Ekran</button>
-          <button class="btn btn-red btn-sm hidden" id="btnSignOut">Çıkış</button>
+          <button type="button" class="btn btn-sm" id="btnHome">Ana Ekran</button>
+          <button type="button" class="btn btn-red btn-sm hidden" id="btnSignOut">Çıkış</button>
         </div>
       </div>
 
       <div class="top-grid-5">
-        <button class="top-tile" data-view="sinav-gorevleri">🏆<span>Gireceğim Sınavlar</span></button>
-        <button class="top-tile" data-view="ozel-dersler">🎓<span>Özel Dersler</span></button>
-        <button class="top-tile" data-view="kazanclarim">💰<span>Kazançlarım</span></button>
-        <button class="top-tile" data-view="raporlar">📊<span>Raporlar</span></button>
-        <button class="top-tile" data-view="ayarlar">⚙️<span>Ayarlar</span></button>
+        <button type="button" class="top-tile" data-view="sinav-gorevleri">🏆<span>Gireceğim Sınavlar</span></button>
+        <button type="button" class="top-tile" data-view="ozel-dersler">🎓<span>Özel Dersler</span></button>
+        <button type="button" class="top-tile" data-view="kazanclarim">💰<span>Kazançlarım</span></button>
+        <button type="button" class="top-tile" data-view="raporlar">📊<span>Raporlar</span></button>
+        <button type="button" class="top-tile" data-view="ayarlar">⚙️<span>Ayarlar</span></button>
       </div>
     </div>
   </header>
@@ -436,13 +436,9 @@
       seciliAdayId: null, aGunler: [], pGunler: [], onizleme: [], periyot: "gun", kazancGizli: false
     };
 
-    let db = null;
-    try {
-      db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    } catch (e) {
-      $("connStatus").textContent = "SDK Hatası";
-      $("loginErr").textContent = "Supabase yüklenemedi: " + e.message;
-    }
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+    });
 
     function toast(msg) {
       const el = $("toastBox");
@@ -500,23 +496,18 @@
     }
 
     async function initAuth() {
-      if (!db) return;
       try {
-        const { data, error } = await db.auth.getSession();
-        if (error) {
-          $("connStatus").textContent = "Oturum Yok";
-        } else {
-          setSessionUI(data.session);
-        }
-        db.auth.onAuthStateChange((_ev, sess) => setSessionUI(sess));
-      } catch (err) {
-        $("connStatus").textContent = "Bağlantı Hatası";
-        $("loginErr").textContent = err.message;
+        const { data } = await db.auth.getSession();
+        setSessionUI(data?.session || null);
+      } catch (_e) {
+        setSessionUI(null);
       }
+      db.auth.onAuthStateChange((_ev, sess) => {
+        setSessionUI(sess || null);
+      });
     }
 
     $("btnLogin").onclick = async () => {
-      if (!db) return;
       $("loginErr").textContent = "";
       const email = $("loginEmail").value.trim();
       const password = $("loginPass").value;
@@ -529,9 +520,11 @@
           $("loginErr").textContent = error.message;
         } else if (data?.session) {
           setSessionUI(data.session);
+        } else {
+          $("loginErr").textContent = "Oturum açılamadı.";
         }
       } catch (err) {
-        $("loginErr").textContent = "Bağlantı hatası: " + err.message;
+        $("loginErr").textContent = err.message || "Bağlantı hatası";
       } finally {
         $("btnLogin").disabled = false;
         $("btnLogin").textContent = "Giriş Yap";
@@ -539,23 +532,23 @@
     };
 
     $("btnRegister").onclick = async () => {
-      if (!db) return;
       $("loginErr").textContent = "";
       const email = $("loginEmail").value.trim();
       const password = $("loginPass").value;
       if (!email || !password) { $("loginErr").textContent = "E-posta ve şifre girin."; return; }
-      const { error } = await db.auth.signUp({ email, password });
+      const { data, error } = await db.auth.signUp({ email, password });
       if (error) $("loginErr").textContent = error.message;
-      else toast("Kayıt oluşturuldu. E-postanı kontrol et veya giriş yap.");
+      else if (data?.session) setSessionUI(data.session);
+      else toast("Kayıt oluşturuldu.");
     };
 
     $("btnSignOut").onclick = async () => {
-      if (db) await db.auth.signOut();
+      await db.auth.signOut();
       setSessionUI(null);
     };
 
     async function yukleVeriler() {
-      if (!db || !state.user) return;
+      if (!state.user) return;
       const uid = state.user.id;
       $("connStatus").textContent = "Yükleniyor...";
       const [aR, kR, mR, dR, oR, sR, ayR] = await Promise.all([
@@ -667,7 +660,6 @@
       const sinif = motorId ? motorSinifi(motorId) : (kurs?.ehliyet_sinifi || "A2");
       const taslak = [];
 
-      // 1. Öncelik: Zaten ders yazılmış günler (15 km gidiş-geliş birleştirme)
       const mevcutGunler = [...new Set(
         state.dersler.filter(d => d.ders_tarihi >= basTarih && !haftaSonuMu(d.ders_tarihi) && d.durum !== "İPTAL EDİLDİ")
           .map(d => d.ders_tarihi)
@@ -689,7 +681,6 @@
         }
       }
 
-      // 2. İstenen / hafta içi günler
       for (let off = 0; off < 180 && taslak.length < eklenecekAdet; off++) {
         const tarih = gunEkle(basTarih, off);
         if (haftaSonuMu(tarih)) continue;
@@ -707,7 +698,6 @@
         }
       }
 
-      // 3. Kalan varsa diğer hafta içi gün/saatlere doldur
       for (let off = 0; off < 180 && taslak.length < eklenecekAdet; off++) {
         const tarih = gunEkle(basTarih, off);
         if (haftaSonuMu(tarih)) continue;
@@ -727,7 +717,7 @@
     }
 
     async function adayKaydetVePlanla(otomatikGun) {
-      if (!db || !state.user) return toast("Önce giriş yapın.");
+      if (!state.user) return toast("Önce giriş yapın.");
       const adSoyad = $("aAdSoyad").value.trim();
       const telefon = $("aTelefon").value.trim();
       if (!adSoyad || !telefon) return toast("Ad soyad ve telefon girin.");
