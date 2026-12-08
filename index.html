@@ -2495,8 +2495,43 @@
       renderAll();
     };
 
+    window.motorSil = async (id) => {
+      const m = state.motosikletler.find(x => String(x.id).trim() === String(id).trim());
+      if (!m) return toast("Motor bulunamadı.");
+      if (!confirm(`${m.marka} ${m.model} (${m.plaka}) motosikletini silmek istiyor musun?`)) return;
+      await db.from("dersler").update({ motosiklet_id: null }).eq("motosiklet_id", m.id);
+      await db.from("kurs_kayitlari").update({ motosiklet_id: null }).eq("motosiklet_id", m.id);
+      await db.from("kurs_kayitlari").update({ baslangic_motosiklet_id: null }).eq("baslangic_motosiklet_id", m.id);
+      const { error } = await db.from("motosikletler").delete().eq("id", m.id);
+      if (error) return toast("Motor silinemedi: " + error.message);
+      state.motosikletler = state.motosikletler.filter(x => String(x.id).trim() !== String(m.id).trim());
+      state.dersler = state.dersler.map(d => String(d.motosiklet_id).trim() === String(m.id).trim() ? { ...d, motosiklet_id: null } : d);
+      state.kursKayitlari = state.kursKayitlari.map(k => ({
+        ...k,
+        motosiklet_id: String(k.motosiklet_id).trim() === String(m.id).trim() ? null : k.motosiklet_id,
+        baslangic_motosiklet_id: String(k.baslangic_motosiklet_id).trim() === String(m.id).trim() ? null : k.baslangic_motosiklet_id
+      }));
+      toast(`${m.marka} ${m.model} silindi.`);
+      renderAll();
+    };
+
     function renderMotorlar() {
-      $("motorListe").innerHTML = state.motosikletler.length ? state.motosikletler.map(m => `<div class="list-item"><div class="card-head" style="margin-bottom:0;"><div><b>${m.marka} ${m.model}</b> <span class="tag">${m.plaka}</span> <span class="tag tag-ok">${motorEtiketiModeli(m)}</span><div class="sub">Km: ${m.guncel_km || 0} • Vites: ${m.vites_tipi || "MANUEL"} • Durum: <b>${m.durum || "Aktif"}</b></div></div><button type="button" class="btn btn-sm" onclick="motorDurum('${m.id}','${m.durum === "Bakimda" ? "Aktif" : "Bakimda"}')">${m.durum === "Bakimda" ? "Aktif Yap" : "Bakıma Al"}</button></div></div>`).join("") : `<div class="sub">Kayıtlı motosiklet yok.</div>`;
+      $("motorListe").innerHTML = state.motosikletler.length
+        ? state.motosikletler.map(m => `
+          <div class="list-item">
+            <div class="card-head" style="margin-bottom:0;">
+              <div>
+                <b>${m.marka} ${m.model}</b> <span class="tag">${m.plaka}</span> <span class="tag tag-ok">${motorEtiketiModeli(m)}</span>
+                <div class="sub">Km: ${m.guncel_km || 0} • Vites: ${m.vites_tipi || "MANUEL"} • Durum: <b>${m.durum || "Aktif"}</b></div>
+              </div>
+              <div class="row">
+                <button type="button" class="btn btn-sm" onclick="motorDurum('${m.id}','${m.durum === "Bakimda" ? "Aktif" : "Bakimda"}')">${m.durum === "Bakimda" ? "Aktif Yap" : "Bakıma Al"}</button>
+                <button type="button" class="btn btn-red btn-sm" onclick="motorSil('${m.id}')">Sil</button>
+              </div>
+            </div>
+          </div>
+        `).join("")
+        : `<div class="sub">Kayıtlı motosiklet yok.</div>`;
     }
     window.motorDurum = async (id, durum) => {
       await db.from("motosikletler").update({ durum }).eq("id", id);
