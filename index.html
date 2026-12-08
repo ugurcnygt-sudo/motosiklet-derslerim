@@ -332,7 +332,7 @@
 
         <div class="card" data-goto="adaylar" style="cursor:pointer;"><b>Adaylar & Yeni Kayıt</b><div class="sub">5'li kare grid • Fotoğraf & kamera • Sınıf etiketleri • Geçmiş adaylar</div></div>
         <div class="card" data-goto="takvim" style="cursor:pointer;"><b>Takvim & Ders Programı</b><div class="sub">Günlük / Haftalık / Aylık • Excel tablo görseli & metin • Kursa gönder</div></div>
-        <div class="card" data-goto="planlama" style="cursor:pointer;"><b>Ders Planlama</b><div class="sub">Mevcut günleri doldurma önceliği • En fazla 1 bilmeyen / 3 aday</div></div>
+        <div class="card" data-goto="planlama" style="cursor:pointer;"><b>Ders Planlama</b><div class="sub">Hafta içi 16:00 başlangıç • İsteğe göre 15:00 ek ders • En fazla 1 bilmeyen / 3 aday</div></div>
         <div class="card" data-goto="sinav-listesi" style="cursor:pointer;"><b>Sınav Listesi</b><div class="sub">MEB dönem kuralları • Eski ehliyet muafiyeti • Tebrik mesajı • Kursa gönder</div></div>
       </section>
 
@@ -435,7 +435,7 @@
           </div>
 
           <div id="panelManuel" class="card hidden">
-            <div class="card-title" style="margin-bottom:8px;">Manuel Ders Ekle (Takvim Kutucukları)</div>
+            <div class="card-title" style="margin-bottom:8px;">Manuel Ders Ekle (15:00 Ek Ders Dahil)</div>
             <div id="pManuelTakvimGrid" class="cal-grid"></div>
             <div class="grid-2" style="margin-top:10px;">
               <div><label>Seçili Tarih</label><input type="date" id="pManuelTarih" /></div>
@@ -448,7 +448,7 @@
           </div>
 
           <div id="panelOto" class="card hidden">
-            <div class="card-title" style="margin-bottom:8px;">Otomatik Ders Ata</div>
+            <div class="card-title" style="margin-bottom:8px;">Otomatik Ders Ata (Hafta İçi 16:00 Başlangıç)</div>
             <div class="grid-2">
               <div><label>Başlangıç Tarihi</label><input type="date" id="pBasTarih" /></div>
               <div><label>İstediği Günler</label><div class="days-wrap" id="pGunPills"></div></div>
@@ -497,7 +497,7 @@
         </div>
 
         <div id="takManuelKutu" class="card hidden">
-          <div class="card-title" style="margin-bottom:8px;">Seçili Güne Manuel Ders Ekle</div>
+          <div class="card-title" style="margin-bottom:8px;">Seçili Güne Manuel Ders Ekle (15:00 Ek Ders Dahil)</div>
           <div class="grid-2">
             <div><label>Aday</label><select id="takManuelAday"></select></div>
             <div><label>Saat</label><select id="takManuelSaat"></select></div>
@@ -525,7 +525,7 @@
 
       <section id="view-planlama" class="view-section hidden">
         <div class="card">
-          <div class="card-head"><span class="card-title">Ders Planlama</span><span class="tag">Mevcut Gün Öncelikli</span></div>
+          <div class="card-head"><span class="card-title">Ders Planlama</span><span class="tag">Hafta İçi 16:00 Başlangıç</span></div>
           <div class="grid-2">
             <div><label>Aday</label><select id="planAday"></select></div>
             <div><label>Başlangıç Tarihi</label><input type="date" id="planTarih" /></div>
@@ -626,8 +626,8 @@
             <div><label>İsteğe Bağlı Kişi/Kurs Tel (Boşsa WP'de Kişi Seçersin)</label><input type="tel" id="ayTel" placeholder="İsteğe bağlı..." /></div>
             <div><label>Saat Ücreti (TL)</label><input type="number" id="aySaatUcret" value="380" /></div>
             <div><label>Özel Ders Eğitmen Payı (%)</label><input type="number" id="ayOran" value="30" /></div>
-            <div><label>Çalışma Başlangıç</label><input type="time" id="ayBas" value="14:00" /></div>
-            <div><label>Çalışma Bitiş</label><input type="time" id="ayBit" value="21:00" /></div>
+            <div><label>Hafta İçi Ders Başlangıç (Varsayılan 16:00)</label><input type="time" id="ayBas" value="16:00" /></div>
+            <div><label>Hafta İçi Ders Bitiş</label><input type="time" id="ayBit" value="21:00" /></div>
           </div>
         </div>
 
@@ -870,7 +870,7 @@
         kurs_telefon: "",
         normal_ders_ucreti: 380,
         ozel_ders_egitmen_payi: 30,
-        normal_saat_baslangic: "14:00",
+        normal_saat_baslangic: "16:00",
         normal_saat_bitis: "21:00",
         google_yorum_linki: "",
         yt_ic_parkur: "",
@@ -917,12 +917,18 @@
     function gunAdi(iso) {
       return GUNLER.find(g => g.idx === new Date((iso || bugunISO()) + "T12:00:00").getDay())?.key || "Pazartesi";
     }
+    // Hafta içi standart 16:00'dan başlar; 15:00 isteğe bağlı ek ders saati olarak her zaman seçilebilir/yazılabilir.
     function saatlerCalisma() {
-      const s = Math.max(8, parseInt(String(state.ayarlar.normal_saat_baslangic || "14:00").split(":")[0], 10) || 14);
-      const e = Math.max(s + 1, parseInt(String(state.ayarlar.normal_saat_bitis || "21:00").split(":")[0], 10) || 21);
+      const rawBas = parseInt(String(state.ayarlar.normal_saat_baslangic || "16:00").split(":")[0], 10);
+      const s = Math.max(16, isNaN(rawBas) ? 16 : rawBas);
+      const rawBit = parseInt(String(state.ayarlar.normal_saat_bitis || "21:00").split(":")[0], 10);
+      const e = Math.max(s + 1, isNaN(rawBit) ? 21 : rawBit);
       const out = [];
       for (let h = s; h <= e; h++) out.push(String(h).padStart(2, "0") + ":00");
       return out;
+    }
+    function secilebilirDersSaatleri() {
+      return ["15:00", ...saatlerCalisma()];
     }
     function temizTel(t) {
       let d = String(t || "").replace(/\D/g, "");
@@ -1331,11 +1337,14 @@
       state.ozelDersler = oR.data || [];
       state.sinavGorevleri = sR.data || [];
       if (ayR.data) {
+        const rawBas = parseInt(String(ayR.data.normal_saat_baslangic || "16:00").split(":")[0], 10);
+        const basSaat = (isNaN(rawBas) || rawBas < 16 ? 16 : rawBas);
         state.ayarlar = {
           ...state.ayarlar,
           ...ayR.data,
           egitmen_adi: ayR.data.egitmen_adi || "Uğurcan Yiğit",
-          kurs_telefon: ayR.data.kurs_telefon || ""
+          kurs_telefon: ayR.data.kurs_telefon || "",
+          normal_saat_baslangic: String(basSaat).padStart(2, "0") + ":00"
         };
       }
       $("connStatus").textContent = "Bağlı";
@@ -1370,10 +1379,11 @@
       $("pManuelMotor").innerHTML = bos + mOpts;
       $("takManuelMotor").innerHTML = bos + mOpts;
 
-      const saatOpts = saatlerCalisma().map(s => `<option value="${s}">${s}</option>`).join("");
+      // Manuel eklemede 15:00 ek ders saati ve 16:00+ hafta içi saatleri seçilebilir.
+      const saatOpts = secilebilirDersSaatleri().map(s => `<option value="${s}">${s}${s === "15:00" ? " (Ek Ders)" : ""}</option>`).join("");
       $("pManuelSaat").innerHTML = saatOpts;
       $("takManuelSaat").innerHTML = saatOpts;
-      $("pOzelSaat").innerHTML = ["21:00", "22:00", ...saatlerCalisma(), "12:00", "13:00"].filter((v, i, a) => a.indexOf(v) === i).map(s => `<option value="${s}">${s}</option>`).join("");
+      $("pOzelSaat").innerHTML = ["15:00", "21:00", "22:00", ...saatlerCalisma(), "12:00", "13:00"].filter((v, i, a) => a.indexOf(v) === i).map(s => `<option value="${s}">${s}</option>`).join("");
       if (!$("pOzelSaat").value) $("pOzelSaat").value = "21:00";
 
       const aktif = state.adaylar.filter(a => !a.arsivlendi);
@@ -1452,7 +1462,8 @@
       const sinif = motorId ? motorSinifi(motorId) : sinifStandartAd(kurs?.ehliyet_sinifi || "A2");
       const kesinHedef = sinif.startsWith("A ") || sinif === "A otomatik" ? Math.max(7, hedefAdet) : hedefAdet;
       const eklenecekAdet = Math.max(0, kesinHedef - mevcut.length);
-      const saatler = saatlerCalisma().filter(s => parseInt(s, 10) <= 20);
+      // Otomatik planlama hafta içi 16:00'dan itibaren çalışır; 15:00 yalnızca istenirse ek ders olarak yazılır.
+      const saatler = saatlerCalisma().filter(s => parseInt(s, 10) >= 16 && parseInt(s, 10) <= 20);
       const taslak = [];
 
       function slotEkle(tarih, hr, esnek = false) {
@@ -1777,13 +1788,13 @@
     function guncelleProfilManuelSlotBilgi() {
       const aday = adayBul(state.seciliAdayId);
       const tarih = $("pManuelTarih").value || bugunISO();
-      const saat = $("pManuelSaat").value || "14:00";
+      const saat = $("pManuelSaat").value || "16:00";
       const motorId = $("pManuelMotor").value || null;
       const uygun = aday ? slotUygunMu(tarih, saat, motorId, aday.id, aday, [], false) : true;
       $("pManuelSlotBilgi").innerHTML = haftaSonuMu(tarih)
         ? `<span class="tag tag-err">Hafta sonu seçilemez!</span>`
         : (uygun
-          ? `<span class="tag tag-ok">${tarih} ${saat} slotu uygun.</span>`
+          ? `<span class="tag tag-ok">${tarih} ${saat} slotu uygun${saat === "15:00" ? " (Ek Ders Saati)" : ""}.</span>`
           : `<span class="tag tag-warn">${tarih} ${saat} slotunda motor dolu, 3 aday sınırına ulaşıldı veya çakışma var.</span>`);
     }
     $("pManuelTarih").onchange = () => renderProfilManuelTakvim($("pManuelTarih").value);
@@ -1958,7 +1969,7 @@
       if (haftaSonuMu(gun)) return toast("Hafta sonu ders eklenemez.");
       const kurs = state.kursKayitlari.find(k => String(k.aday_id).trim() === String(aday.id).trim());
       const secMotor = motorId || kurs?.motosiklet_id || null;
-      const hr = String(saat || "14:00").slice(0, 5);
+      const hr = String(saat || "16:00").slice(0, 5);
 
       if (!slotUygunMu(gun, hr, secMotor, aday.id, aday, [], false)) {
         return toast("Bu gün/saatte motor dolu, 3 aday sınırına ulaşıldı veya çakışma var.");
@@ -1973,7 +1984,7 @@
         baslangic_saati: hr,
         bitis_saati: String((parseInt(hr, 10) + 1) % 24).padStart(2, "0") + ":00",
         asama: sinifStandartAd(asama || (secMotor ? motorSinifi(secMotor) : "A2 sınıfı")),
-        ders_tipi: "Normal",
+        ders_tipi: hr === "15:00" ? "Ek Ders" : "Normal",
         durum: "PLANLANDI",
         birim_ucret: Number(state.ayarlar.normal_ders_ucreti) || 380
       };
@@ -1981,7 +1992,7 @@
       const { data: inserted, error } = await db.from("dersler").insert(row).select().single();
       if (error) return toast("Ders eklenemedi: " + error.message);
       state.dersler = [...state.dersler, inserted || { ...row, id: "tmp_" + Date.now() }];
-      toast("Manuel ders eklendi.");
+      toast(hr === "15:00" ? "15:00 ek ders eklendi." : "Manuel ders eklendi.");
       renderAll();
     }
 
@@ -2348,7 +2359,7 @@
       const iso = $("takTarih").value || bugunISO();
       if (haftaSonuMu(iso)) return toast("Cumartesi ve Pazar sınav günüdür.");
       const eklenecek = [];
-      for (const hr of saatlerCalisma().filter(s => parseInt(s, 10) <= 20)) {
+      for (const hr of saatlerCalisma().filter(s => parseInt(s, 10) >= 16 && parseInt(s, 10) <= 20)) {
         for (const a of state.adaylar.filter(x => !x.arsivlendi)) {
           const kurs = state.kursKayitlari.find(k => String(k.aday_id).trim() === String(a.id).trim());
           const mevcutSayi = state.dersler.filter(d => String(d.aday_id).trim() === String(a.id).trim() && d.durum !== "İPTAL EDİLDİ").length + eklenecek.filter(x => String(x.aday_id).trim() === String(a.id).trim()).length;
@@ -2577,7 +2588,7 @@
       $("ayTel").value = state.ayarlar.kurs_telefon || "";
       $("aySaatUcret").value = state.ayarlar.normal_ders_ucreti || 380;
       $("ayOran").value = state.ayarlar.ozel_ders_egitmen_payi || 30;
-      $("ayBas").value = String(state.ayarlar.normal_saat_baslangic || "14:00").slice(0, 5);
+      $("ayBas").value = String(state.ayarlar.normal_saat_baslangic || "16:00").slice(0, 5);
       $("ayBit").value = String(state.ayarlar.normal_saat_bitis || "21:00").slice(0, 5);
       $("ayYtIc").value = state.ayarlar.yt_ic_parkur || "";
       $("ayYtDisA").value = state.ayarlar.yt_dis_parkur_a || "";
@@ -2588,13 +2599,15 @@
 
     $("btnAyKaydet").onclick = async () => {
       if (!state.user) return toast("Önce giriş yapın.");
+      const rawBas = parseInt(String($("ayBas").value || "16:00").split(":")[0], 10);
+      const basSaat = (isNaN(rawBas) || rawBas < 16 ? 16 : rawBas);
       const temel = {
         kullanici_id: state.user.id,
         egitmen_adi: $("ayAd").value.trim() || "Uğurcan Yiğit",
         kurs_telefon: $("ayTel").value.trim(),
         normal_ders_ucreti: Number($("aySaatUcret").value) || 380,
         ozel_ders_egitmen_payi: Number($("ayOran").value) || 30,
-        normal_saat_baslangic: ($("ayBas").value || "14:00") + ":00",
+        normal_saat_baslangic: String(basSaat).padStart(2, "0") + ":00:00",
         normal_saat_bitis: ($("ayBit").value || "21:00") + ":00",
         guncellendi_at: new Date().toISOString()
       };
