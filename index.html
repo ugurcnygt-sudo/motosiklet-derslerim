@@ -637,6 +637,7 @@
 
     const state = {
       user: null, adaylar: [], kursKayitlari: [], motosikletler: [], dersler: [], ozelDersler: [], sinavGorevleri: [],
+      fotoCache: {},
       ayarlar: {
         egitmen_adi: "Uğurcan Yiğit",
         kurs_telefon: "",
@@ -785,19 +786,30 @@
 
     function fotoAnahtari(adayId) {
       const uid = state.user?.id || "anon";
-      return `motosiklet_aday_foto_${uid}_${adayId}`;
+      return `motosiklet_aday_foto_${uid}_${String(adayId)}`;
     }
     function adayFotoGetir(adayId) {
-      try { return localStorage.getItem(fotoAnahtari(adayId)) || ""; } catch (_e) { return ""; }
+      const keyStr = String(adayId);
+      if (state.fotoCache[keyStr]) return state.fotoCache[keyStr];
+      try {
+        const val = localStorage.getItem(fotoAnahtari(keyStr)) || "";
+        if (val) state.fotoCache[keyStr] = val;
+        return val;
+      } catch (_e) {
+        return "";
+      }
     }
     function adayFotoKaydet(adayId, dataUrl) {
+      const keyStr = String(adayId);
+      if (dataUrl) state.fotoCache[keyStr] = dataUrl;
+      else delete state.fotoCache[keyStr];
       try {
-        if (dataUrl) localStorage.setItem(fotoAnahtari(adayId), dataUrl);
-        else localStorage.removeItem(fotoAnahtari(adayId));
+        if (dataUrl) localStorage.setItem(fotoAnahtari(keyStr), dataUrl);
+        else localStorage.removeItem(fotoAnahtari(keyStr));
         return true;
       } catch (_e) {
-        toast("Fotoğraf boyutu tarayıcı sınırını aştı.");
-        return false;
+        toast("Fotoğraf ekranda gösterildi; kalıcı saklama alanı dolu.");
+        return Boolean(dataUrl);
       }
     }
     function basHarfler(ad) {
@@ -1263,7 +1275,7 @@
           ? `<img class="aday-avatar" src="${foto}" alt="${a.ad_soyad}" />`
           : `<div class="aday-avatar">${basHarfler(a.ad_soyad)}</div>`;
         return `
-          <div class="aday-square" onclick="profilAc('${a.id}')">
+          <div class="aday-square" onclick="profilAc('${String(a.id)}')">
             ${avatarHtml}
             <div class="aday-name">${a.ad_soyad}</div>
             <span class="tag">${sinif}</span>
@@ -1297,14 +1309,14 @@
     $("boxBtnIslenen").onclick = () => profilPanelAc("panelIslenen");
 
     window.profilAc = (id) => {
-      state.seciliAdayId = id;
+      state.seciliAdayId = String(id);
       state.pGunler = [];
       openView("adaylar");
       $("adayListeBolumu").classList.add("hidden");
       $("adayProfilBolumu").classList.remove("hidden");
       $("fotoSecimPaneli").classList.add("hidden");
       profilPanelAc(state.acikProfilPanel || "panelDuzenle");
-      renderProfil(id);
+      renderProfil(state.seciliAdayId);
     };
     $("btnProfilGeri").onclick = () => {
       state.seciliAdayId = null;
@@ -1320,26 +1332,26 @@
 
     function fotoDosyaIsle(e) {
       const file = e.target.files?.[0];
-      if (!file || !state.seciliAdayId) return;
+      const aktifId = String(state.seciliAdayId || "");
+      if (!file || !aktifId) return;
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
           const c = document.createElement("canvas");
-          const maxSide = 480;
+          const maxSide = 420;
           let w = img.width, h = img.height;
           if (w > h && w > maxSide) { h = Math.round((h * maxSide) / w); w = maxSide; }
           else if (h >= w && h > maxSide) { w = Math.round((w * maxSide) / h); h = maxSide; }
           c.width = w; c.height = h;
           const ctx = c.getContext("2d");
           ctx.drawImage(img, 0, 0, w, h);
-          const dataUrl = c.toDataURL("image/jpeg", 0.82);
-          if (adayFotoKaydet(state.seciliAdayId, dataUrl)) {
-            $("fotoSecimPaneli").classList.add("hidden");
-            toast("Profil fotoğrafı güncellendi.");
-            renderProfil(state.seciliAdayId);
-            renderAdaylar();
-          }
+          const dataUrl = c.toDataURL("image/jpeg", 0.78);
+          adayFotoKaydet(aktifId, dataUrl);
+          $("fotoSecimPaneli").classList.add("hidden");
+          toast("Profil fotoğrafı güncellendi.");
+          renderProfil(aktifId);
+          renderAdaylar();
         };
         img.src = reader.result;
       };
