@@ -255,7 +255,7 @@ body{margin:0;background:var(--bg);color:#172033;font:14px -apple-system,BlinkMa
 </div>
 
 <div id="toast" class="toast"></div>
-<script>
+ <script>
 /* SUPABASE BAĞLANTISI */
 const SUPABASE_URL = "https://czcdjofdywwtswbhoqqm.supabase.co";
 const SUPABASE_KEY = "BURAYA_MEVCUT_SB_PUBLISHABLE_ANAHTARINI_YAPISTIR";
@@ -457,8 +457,7 @@ function ozetYenile() {
   user = session?.user || null;
   girisGorunumu(!!user);
   if (user) await verileriYukle();
-})();
-</script>
+})(); 
 /* ADAY KAYDI */
 $("addCandidate").addEventListener("click", adayKaydet);
 
@@ -755,7 +754,7 @@ $("addManual").addEventListener("click",async()=>{
   await verileriYukle();
   mesaj("Manuel ders eklendi.");
 });
-      /* GÜNLÜK DERS PROGRAMI */
+  /* GÜNLÜK DERS PROGRAMI */
 function dersSatiri(d) {
   const a=adaylar.find(x=>x.id===d.aday_id);
   const m=motorlar.find(x=>x.id===d.motosiklet_id);
@@ -1078,4 +1077,4 @@ $("copyReport").addEventListener("click",async()=>{
 /* SAYFA HAZIR */
 </script>
 </body>
-</html>
+</html> 
