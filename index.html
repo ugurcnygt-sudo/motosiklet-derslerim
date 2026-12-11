@@ -165,6 +165,11 @@
       border: 1px solid #bfe5cb; border-radius: 18px; padding: 14px; margin-bottom: 12px;
     }
     .earn-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+    .home-ozet-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+    .home-ozet-kutu { background: rgba(255,255,255,0.92); border: 1px solid var(--border); border-radius: 10px; padding: 6px 6px; text-align: center; }
+    .home-ozet-lbl { font-size: 10px; color: var(--muted); font-weight: 700; }
+    .home-ozet-val { font-size: 14px; font-weight: 900; color: var(--navy-bar); margin-top: 2px; }
+    .home-bos-saatler { background: rgba(255,255,255,0.88); border: 1px solid var(--border); border-radius: 10px; padding: 7px 9px; font-size: 12px; color: var(--text); }
     .earn-box { background: rgba(255,255,255,0.92); border: 1px solid #d5ebd9; border-radius: 13px; padding: 9px 6px; text-align: center; }
     .earn-lbl { font-size: 11px; font-weight: 700; color: var(--muted); }
     .earn-amt { font-size: 15px; font-weight: 900; margin-top: 4px; color: var(--navy-bar); }
@@ -555,6 +560,7 @@
               <span class="card-title">Günlük Programım</span>
               <span class="tag tag-ok" id="homeDateLabel">Bugün</span>
             </div>
+            <div id="homeOzetKutusu" style="margin-bottom:10px;"></div>
             <div id="homeBugunListe" class="sub">Yükleniyor...</div>
           </div>
 
@@ -894,6 +900,7 @@
               <button type="button" class="btn btn-sm" id="btnTakOnceki">&lt;</button>
               <input type="date" id="takTarih" style="width:auto;" />
               <button type="button" class="btn btn-sm" id="btnTakSonraki">&gt;</button>
+              <button type="button" class="btn btn-sm" id="btnTakBuguneDon">Bugüne Dön</button>
               <button type="button" class="btn btn-navy btn-sm" id="btnTakDoldur">Günü Doldur (Oto Maks. 3/Saat)</button>
               <button type="button" class="btn btn-navy btn-sm" id="btnTakManuelDersAc">+ Manuel Ders</button>
               <button type="button" class="btn btn-sm" id="btnTakManuelAc">+ Telafi Dersi (4. Aday)</button>
@@ -1214,28 +1221,73 @@
       "Şehir içinde en güçlü fren, öngörüdür."
     ];
 
+    const ISTANBUL_SAAT_DILIMI = "Europe/Istanbul";
+    const _istanbulFormatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: ISTANBUL_SAAT_DILIMI,
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      hour12: false
+    });
+    function istanbulParcalari(dateObj = new Date()) {
+      const parts = _istanbulFormatter.formatToParts(dateObj);
+      const map = {};
+      parts.forEach(p => { if (p.type !== "literal") map[p.type] = p.value; });
+      const year = parseInt(map.year, 10) || 2026;
+      const month = parseInt(map.month, 10) || 1;
+      const day = parseInt(map.day, 10) || 1;
+      let hour = parseInt(map.hour, 10);
+      if (isNaN(hour) || hour === 24) hour = 0;
+      const minute = parseInt(map.minute, 10) || 0;
+      const second = parseInt(map.second, 10) || 0;
+      const iso = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const ymKey = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
+      return { year, month, day, hour, minute, second, iso, ymKey };
+    }
+    function simdiIstanbulSaatDakika(dateObj = new Date()) {
+      const p = istanbulParcalari(dateObj);
+      return { ...p, totalMinutes: p.hour * 60 + p.minute };
+    }
+    function isoParcala(iso) {
+      const m = String(iso || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return null;
+      return { y: parseInt(m[1], 10), m: parseInt(m[2], 10), d: parseInt(m[3], 10) };
+    }
+    function isoHaftaGunuIdx(iso) {
+      const p = isoParcala(iso || bugunISO());
+      if (!p) return 1;
+      return new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay();
+    }
+    function ayEkleISO(ymOrIso, deltaAy) {
+      const ref = String(ymOrIso || bugunISO().slice(0, 7));
+      const [yStr, mStr] = ref.split("-");
+      const y = parseInt(yStr, 10) || istanbulParcalari().year;
+      const m = (parseInt(mStr, 10) || istanbulParcalari().month) - 1;
+      const dt = new Date(Date.UTC(y, m + deltaAy, 1));
+      return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-01`;
+    }
     function bugunISO() {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return istanbulParcalari().iso;
     }
     function gunEkle(iso, d) {
-      const dt = new Date((iso || bugunISO()) + "T12:00:00");
-      dt.setDate(dt.getDate() + d);
-      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+      const p = isoParcala(iso || bugunISO()) || isoParcala(bugunISO());
+      const dt = new Date(Date.UTC(p.y, p.m - 1, p.d + (Number(d) || 0)));
+      return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
     }
     function gunFarki(tarihA, tarihB) {
-      if (!tarihA || !tarihB) return 0;
-      const a = new Date(tarihA + "T12:00:00").getTime();
-      const b = new Date(tarihB + "T12:00:00").getTime();
-      if (isNaN(a) || isNaN(b)) return 0;
+      const pa = isoParcala(tarihA);
+      const pb = isoParcala(tarihB);
+      if (!pa || !pb) return 0;
+      const a = Date.UTC(pa.y, pa.m - 1, pa.d);
+      const b = Date.UTC(pb.y, pb.m - 1, pb.d);
       return Math.round((b - a) / 86400000);
     }
     function haftaSonuMu(iso) {
-      const idx = new Date((iso || bugunISO()) + "T12:00:00").getDay();
+      const idx = isoHaftaGunuIdx(iso);
       return idx === 0 || idx === 6;
     }
     function gunAdi(iso) {
-      return GUNLER.find(g => g.idx === new Date((iso || bugunISO()) + "T12:00:00").getDay())?.key || "Pazartesi";
+      const idx = isoHaftaGunuIdx(iso);
+      return GUNLER.find(g => g.idx === idx)?.key || "Pazartesi";
     }
     function isoToGunAyYil(iso) {
       const s = String(iso || "").trim();
@@ -1406,7 +1458,7 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
       for (let off = 0; off < 150 && haftasonuAdaylari.length < adet; off++) {
         const dt = gunEkle(start, off);
         if (dt < minTarih) continue;
-        if (new Date(dt + "T12:00:00").getDay() === 6) {
+        if (isoHaftaGunuIdx(dt) === 6) {
           const paz = gunEkle(dt, 1);
           const dayOfMonth = parseInt(dt.slice(8, 10), 10);
           const donemHaftasiMi = (dayOfMonth >= 8 && dayOfMonth <= 14) || (dayOfMonth >= 22 && dayOfMonth <= 28);
@@ -1429,7 +1481,7 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
       let cts = "";
       for (let off = 0; off < 14; off++) {
         const dt = gunEkle(start, off);
-        if (new Date(dt + "T12:00:00").getDay() === 6) { cts = dt; break; }
+        if (isoHaftaGunuIdx(dt) === 6) { cts = dt; break; }
       }
       if (!cts) cts = gunEkle(start, 2);
       return { cts, paz: gunEkle(cts, 1) };
@@ -1440,16 +1492,16 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
         const ref = bugunISO();
         for (let off = 0; off <= 14; off++) {
           const dt = gunEkle(ref, off);
-          if (new Date(dt + "T12:00:00").getDay() === 5) return dt;
+          if (isoHaftaGunuIdx(dt) === 5) return dt;
         }
         return gunEkle(ref, 5);
       }
-      const dIdx = new Date(sinavTarihiIso + "T12:00:00").getDay();
+      const dIdx = isoHaftaGunuIdx(sinavTarihiIso);
       if (dIdx === 6) return gunEkle(sinavTarihiIso, -1);
       if (dIdx === 0) return gunEkle(sinavTarihiIso, -2);
       for (let off = 1; off <= 7; off++) {
         const dt = gunEkle(sinavTarihiIso, -off);
-        if (new Date(dt + "T12:00:00").getDay() === 5) return dt;
+        if (isoHaftaGunuIdx(dt) === 5) return dt;
       }
       return gunEkle(sinavTarihiIso, -1);
     }
@@ -1478,7 +1530,8 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
       manuelTakvimAyBas: null, takIkiAyBas: null, takManuelAyBas: null,
       seciliManuelSlotSaat: null, sonManuelWpMesaj: "",
       seciliSinavSlotSaat: null, otoKayitTimer: null, kayitKuyrugu: Promise.resolve(),
-      seciliMaasAyKey: bugunISO().slice(0, 7), aktifSekme: kayitliSekmeOku(), ilkYuklemeTamam: false,
+      gercekBugun: bugunISO(), seciliTakvimTarihi: bugunISO(),
+      seciliMaasAyKey: bugunISO().slice(0, 7), aktifSekme: "ana", ilkYuklemeTamam: false,
       gectiModalAdayId: null, sinavSeciliTarih: ilkHaftasonu.cts, sinavAktifCts: ilkHaftasonu.cts, sinavAktifPaz: ilkHaftasonu.paz,
       sonSilinenDers: null, undoTimer: null, kayitIslemSuruyor: false, yuklemeSozleri: null,
       seciliMevcutAsamaKalibi: null, seciliDersAsamaKalibi: null, arkaPlanRenderTimer: null,
@@ -1492,7 +1545,7 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
     function dersAlaniSayfasiAktifMi() {
       try {
         const params = new URLSearchParams(window.location.search);
-        return params.get("ders_alani") === "1" || window.hash === "#ders-alani";
+        return params.get("ders_alani") === "1" || window.location.hash === "#ders-alani";
       } catch (_e) { return false; }
     }
     function dersAlaniSayfasiniGuncelle() {
@@ -1575,17 +1628,21 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
       return ilkHaftasonuCiftiniBul(start).cts;
     }
     function aySonuTarihi(ymKey) {
-      const [yStr, mStr] = String(ymKey || bugunISO().slice(0, 7)).split("-");
-      const y = parseInt(yStr, 10) || new Date().getFullYear();
-      const m = parseInt(mStr, 10) || (new Date().getMonth() + 1);
-      const sonGun = new Date(y, m, 0).getDate();
+      const ist = istanbulParcalari();
+      const [yStr, mStr] = String(ymKey || ist.ymKey).split("-");
+      const y = parseInt(yStr, 10) || ist.year;
+      const m = parseInt(mStr, 10) || ist.month;
+      const sonGun = new Date(Date.UTC(y, m, 0)).getUTCDate();
       return `${y}-${String(m).padStart(2, "0")}-${String(sonGun).padStart(2, "0")}`;
     }
     function ayAdiTr(ymKey) {
-      const [yStr, mStr] = String(ymKey || bugunISO().slice(0, 7)).split("-");
-      const y = parseInt(yStr, 10) || new Date().getFullYear();
-      const m = (parseInt(mStr, 10) || (new Date().getMonth() + 1)) - 1;
-      return new Date(y, m, 1).toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
+      const ist = istanbulParcalari();
+      const [yStr, mStr] = String(ymKey || ist.ymKey).split("-");
+      const y = parseInt(yStr, 10) || ist.year;
+      const m = (parseInt(mStr, 10) || ist.month) - 1;
+      return new Date(Date.UTC(y, m, 1, 12, 0, 0)).toLocaleDateString("tr-TR", {
+        timeZone: ISTANBUL_SAAT_DILIMI, month: "long", year: "numeric"
+      });
     }
     function kayitZamaniMs(aday) {
       if (!aday?.olusturuldu_at) return 0;
@@ -2048,9 +2105,52 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
     function wpFallbackTemizle() {
       if (wpFallbackTimer) { clearTimeout(wpFallbackTimer); wpFallbackTimer = null; }
     }
+    function gercekBugunGetir() {
+      return state.gercekBugun || bugunISO();
+    }
+    function gunDegisimKontrol(kaynak = "timer") {
+      const yeniBugun = bugunISO();
+      const oncekiBugun = state.gercekBugun;
+      if (yeniBugun === oncekiBugun) return false;
+      state.gercekBugun = yeniBugun;
+      state.sonUyariSaatAnahtar = "";
+      if ($("aBasTarih") && (!$("aBasTarih").value || $("aBasTarih").value === oncekiBugun)) $("aBasTarih").value = yeniBugun;
+      if ($("planTarih") && (!$("planTarih").value || $("planTarih").value === oncekiBugun)) $("planTarih").value = yeniBugun;
+      if (!state.seciliTakvimTarihi || state.seciliTakvimTarihi === oncekiBugun) {
+        state.seciliTakvimTarihi = yeniBugun;
+        if ($("takTarih")) $("takTarih").value = yeniBugun;
+        if (state.takIkiAyBas && oncekiBugun && state.takIkiAyBas.startsWith(oncekiBugun.slice(0, 7))) {
+          state.takIkiAyBas = yeniBugun.slice(0, 7) + "-01";
+        }
+      }
+      if (oncekiBugun && state.seciliMaasAyKey === oncekiBugun.slice(0, 7) && yeniBugun.slice(0, 7) !== oncekiBugun.slice(0, 7)) {
+        state.seciliMaasAyKey = yeniBugun.slice(0, 7);
+      }
+      gunlukSozGuncelle(false);
+      maasAySecenekleriniDoldur();
+      renderAna();
+      const aktif = typeof aktifSekmeBul === "function" ? aktifSekmeBul() : (state.aktifSekme || "ana");
+      if (aktif === "takvim" && typeof renderTakvim === "function") renderTakvim();
+      else if (aktif === "planlama" && typeof renderPlanlama === "function") renderPlanlama();
+      else if (aktif === "kazanclarim" && typeof renderKazanclar === "function") renderKazanclar();
+      else if (aktif === "ana" && typeof renderKazanclar === "function") renderKazanclar();
+      return true;
+    }
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) wpFallbackTemizle();
-      else { dersBitisKontrol(); if (state.bekleyenDersBitisAlarm) dersBitisUyariSesiCal(); }
+      else {
+        gunDegisimKontrol("visibility");
+        dersBitisKontrol();
+        if (state.bekleyenDersBitisAlarm) dersBitisUyariSesiCal();
+      }
+    });
+    window.addEventListener("focus", () => {
+      gunDegisimKontrol("focus");
+      dersBitisKontrol();
+    });
+    window.addEventListener("pageshow", () => {
+      gunDegisimKontrol("pageshow");
+      dersBitisKontrol();
     });
 
     function wpAc(telRaw, metin) {
@@ -2591,10 +2691,10 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
     };
 
     function gunlukSozGuncelle(zorlaYeni = false) {
-      const d = new Date();
-      const ymKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const p = istanbulParcalari();
+      const ymKey = p.ymKey;
       const ayHavuzu = aySozHavuzuGetir(ymKey);
-      const gunSira = ((d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate()) % ayHavuzu.length + ayHavuzu.length) % ayHavuzu.length;
+      const gunSira = ((p.year * 372 + p.month * 31 + p.day) % ayHavuzu.length + ayHavuzu.length) % ayHavuzu.length;
       let pos = state.sozIndex;
       if (pos === null || isNaN(pos) || pos < 0 || pos >= ayHavuzu.length) pos = gunSira;
       else if (zorlaYeni) pos = (pos + 1) % ayHavuzu.length;
@@ -2637,11 +2737,11 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
 
     function dersBitisKontrol() {
       if (document.hidden) return;
-      const now = new Date();
-      const bugun = bugunISO();
+      const simdi = simdiIstanbulSaatDakika();
+      const bugun = simdi.iso;
       const gunDersleri = state.dersler.filter(d => d.ders_tarihi === bugun && d.durum !== "İPTAL EDİLDİ");
       if (!gunDersleri.length) { state.bekleyenDersBitisAlarm = null; return; }
-      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      const nowMinutes = simdi.totalMinutes;
       for (const d of gunDersleri) {
         const [basH, basM] = String(d.baslangic_saati || "").split(":").map(Number);
         if (isNaN(basH) || isNaN(basM)) continue;
@@ -2768,7 +2868,7 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
         if ($("btnSignOut")) $("btnSignOut").classList.remove("hidden");
         if (!state.ilkYuklemeTamam || prevUserId !== state.user.id) {
           state.ilkYuklemeTamam = true;
-          openView(state.aktifSekme || kayitliSekmeOku() || "ana");
+          openView(state.aktifSekme || "ana");
           yukleVeriler().catch(() => {});
         }
       } else {
@@ -2901,7 +3001,7 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
 
     function aktifSekmeBul() {
       const sec = [...document.querySelectorAll(".view-section")].find(s => !s.classList.contains("hidden"));
-      return sec ? sec.id.replace("view-", "") : (state.aktifSekme || kayitliSekmeOku() || "ana");
+      return sec ? sec.id.replace("view-", "") : (state.aktifSekme || "ana");
     }
 
     async function sayfaYenileKonumKoruyarak(sessizToast = false) {
@@ -2924,7 +3024,7 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
         if (manuelTarih) $("pManuelTarih").value = manuelTarih;
         profilPanelAc(acikPanel || "panelDuzenle");
       }
-      if (aktifView === "takvim" && takTarih) { $("takTarih").value = takTarih; renderTakvim(); }
+      if (aktifView === "takvim" && takTarih) { state.seciliTakvimTarihi = takTarih; $("takTarih").value = takTarih; renderTakvim(); }
       requestAnimationFrame(() => window.scrollTo({ top: scrollY, behavior: "instant" }));
       if (!sessizToast) toast("Sayfa güncellendi.");
     }
@@ -3523,16 +3623,96 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
       return `⚠️ <b>Sınav Öncesi Boşluk Uyarısı:</b> Son ders (${isoToGunAyYil(info.sonDersTarihi)}) ile sınav tarihi (${isoToGunAyYil(info.sinavTarih)}) arasında <b>${info.gunFarki} gün</b> boşluk var (4 günden fazla). İsterseniz <b>"Sınava Yay & Boşluğu Kapat"</b> ile tazeleme/ek ders ekleyebilirsiniz.`;
     }
 
+    function gunlukBosSaatlerAnalizi(tarih) {
+      if (haftaSonuMu(tarih)) {
+        return { haftaSonu: true, bosSaatler: [], saatDetaylari: [] };
+      }
+      const saatler = saatlerCalisma();
+      const gunAktif = state.dersler.filter(d => d.ders_tarihi === tarih && d.durum !== "İPTAL EDİLDİ");
+      const aktifMotorlar = state.motosikletler.filter(m => m.durum !== "Bakimda");
+      const motorTanimli = state.motosikletler.length > 0;
+      const saatDetaylari = [];
+      const bosSaatler = [];
+
+      saatler.forEach(saat => {
+        const saatDersleri = gunAktif.filter(d => String(d.baslangic_saati || "").slice(0, 5) === saat);
+        const doluMotorIds = new Set(saatDersleri.map(d => String(d.motosiklet_id || "").trim()).filter(Boolean));
+        const doluPlakalar = new Set(
+          saatDersleri.map(d => {
+            const m = state.motosikletler.find(x => String(x.id || "").trim() === String(d.motosiklet_id || "").trim());
+            return m ? normalizePlakaAnahtari(m.plaka) : "";
+          }).filter(Boolean)
+        );
+        const bosMotorSayisi = aktifMotorlar.filter(m => {
+          const idStr = String(m.id || "").trim();
+          const plaka = normalizePlakaAnahtari(m.plaka);
+          return !doluMotorIds.has(idStr) && (!plaka || !doluPlakalar.has(plaka));
+        }).length;
+
+        const kapasiteVar = saatDersleri.length < MAKS_OTO_SAAT_ADAY;
+        const motorVar = !motorTanimli || bosMotorSayisi > 0;
+        const musait = kapasiteVar && motorVar;
+        if (musait) bosSaatler.push(saat);
+        saatDetaylari.push({ saat, doluSayi: saatDersleri.length, bosMotorSayisi, musait });
+      });
+
+      return { haftaSonu: false, bosSaatler, saatDetaylari };
+    }
+
+    function gunlukOzetHesapla(tarih) {
+      const bugunTum = state.dersler.filter(d => d.ders_tarihi === tarih);
+      const aktif = bugunTum.filter(d => d.durum !== "İPTAL EDİLDİ");
+      const benzersizAday = new Set(aktif.map(d => String(d.aday_id || "").trim()).filter(Boolean)).size;
+      const bekleyen = bugunTum.filter(d => d.durum === "PLANLANDI").length;
+      const tamamlanan = bugunTum.filter(d => d.durum === "GELDİ").length;
+      const gelmeyenAday = new Set(
+        bugunTum.filter(d => d.durum === "GELMEDİ").map(d => String(d.aday_id || "").trim()).filter(Boolean)
+      ).size;
+      const iptalEdilen = bugunTum.filter(d => d.durum === "İPTAL EDİLDİ").length;
+      const bosAnaliz = gunlukBosSaatlerAnalizi(tarih);
+
+      return {
+        tarih,
+        toplamDers: bugunTum.length,
+        aktifDers: aktif.length,
+        benzersizAday,
+        bekleyen,
+        tamamlanan,
+        gelmeyenAday,
+        iptalEdilen,
+        bosSaatler: bosAnaliz.bosSaatler,
+        haftaSonu: bosAnaliz.haftaSonu
+      };
+    }
+
     function renderAna() {
-      const bugun = bugunISO();
+      const bugun = gercekBugunGetir();
       const { oncelikSet } = yogunGunOncelikHaritasiOlustur(bugun);
       if ($("homeDateLabel")) $("homeDateLabel").textContent = `${isoToGunAyYil(bugun)} (${gunAdi(bugun)})`;
+
+      const ozet = gunlukOzetHesapla(bugun);
+      if ($("homeOzetKutusu")) {
+        const bosMetin = ozet.haftaSonu
+          ? "Hafta sonu (Normal ders planlanmaz)"
+          : (ozet.bosSaatler.length ? ozet.bosSaatler.join(", ") : "Boş saat yok");
+        $("homeOzetKutusu").innerHTML = `
+          <div class="home-ozet-grid">
+            <div class="home-ozet-kutu"><div class="home-ozet-lbl">Toplam Ders</div><div class="home-ozet-val">${ozet.toplamDers}</div></div>
+            <div class="home-ozet-kutu"><div class="home-ozet-lbl">Benzersiz Aday</div><div class="home-ozet-val">${ozet.benzersizAday}</div></div>
+            <div class="home-ozet-kutu"><div class="home-ozet-lbl">Bekleyen</div><div class="home-ozet-val">${ozet.bekleyen}</div></div>
+            <div class="home-ozet-kutu"><div class="home-ozet-lbl">Tamamlanan</div><div class="home-ozet-val" style="color:#166534;">${ozet.tamamlanan}</div></div>
+            <div class="home-ozet-kutu"><div class="home-ozet-lbl">Gelmeyen Aday</div><div class="home-ozet-val" style="color:#b91c1c;">${ozet.gelmeyenAday}</div></div>
+            <div class="home-ozet-kutu"><div class="home-ozet-lbl">İptal Edilen</div><div class="home-ozet-val" style="color:#92400e;">${ozet.iptalEdilen}</div></div>
+          </div>
+          <div class="home-bos-saatler"><b>Boş Saatler:</b> ${bosMetin}</div>
+        `;
+      }
 
       const liste = state.dersler.filter(d => d.ders_tarihi === bugun && d.durum !== "İPTAL EDİLDİ").sort(dersSaatKarsilastir);
       if (!$("homeBugunListe")) return;
 
       if (!liste.length) {
-        $("homeBugunListe").innerHTML = "Bugün planlanmış ders yok.";
+        $("homeBugunListe").innerHTML = "Bugün planlanmış ders bulunmuyor.";
         return;
       }
 
@@ -3930,16 +4110,16 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
 
     function ikiAylikTakvimHtml(opts) {
       const { basAyIso, seciliTarih, gunSinifFn, gunEtiketFn, tiklaFnName } = opts;
-      const refDt = new Date((basAyIso || bugunISO().slice(0, 7) + "-01") + "T12:00:00");
-      const ay1 = new Date(refDt.getFullYear(), refDt.getMonth(), 1);
-      const ay2 = new Date(refDt.getFullYear(), refDt.getMonth() + 1, 1);
+      const pRef = isoParcala(basAyIso || (gercekBugunGetir().slice(0, 7) + "-01")) || isoParcala(gercekBugunGetir());
+      const ay1 = new Date(Date.UTC(pRef.y, pRef.m - 1, 1, 12, 0, 0));
+      const ay2 = new Date(Date.UTC(pRef.y, pRef.m, 1, 12, 0, 0));
 
       function tekAyKutu(ayDate) {
-        const y = ayDate.getFullYear();
-        const m = ayDate.getMonth();
-        const ayAd = ayDate.toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
-        const ilkGunOffset = (new Date(y, m, 1).getDay() + 6) % 7;
-        const gunSayisi = new Date(y, m + 1, 0).getDate();
+        const y = ayDate.getUTCFullYear();
+        const m = ayDate.getUTCMonth();
+        const ayAd = ayDate.toLocaleDateString("tr-TR", { timeZone: ISTANBUL_SAAT_DILIMI, month: "long", year: "numeric" });
+        const ilkGunOffset = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7;
+        const gunSayisi = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
         const basliklar = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cts", "Paz"].map(b => `<div style="font-size:9px;font-weight:800;text-align:center;color:var(--muted);">${b}</div>`).join("");
         const boslar = Array.from({ length: ilkGunOffset }, () => `<div></div>`).join("");
         const gunlerHtml = Array.from({ length: gunSayisi }, (_, i) => {
@@ -4477,9 +4657,16 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
     }
 
     function renderTakvim() {
-      const refTarih = $("takTarih").value || bugunISO();
-      $("takTarih").value = refTarih;
-      const { oncelikSet } = yogunGunOncelikHaritasiOlustur(bugunISO());
+      const gercekBugun = gercekBugunGetir();
+      const refTarih = state.seciliTakvimTarihi || $("takTarih").value || gercekBugun;
+      state.seciliTakvimTarihi = refTarih;
+      if ($("takTarih")) $("takTarih").value = refTarih;
+      const bugundeMi = refTarih === gercekBugun;
+      if ($("btnTakBuguneDon")) {
+        $("btnTakBuguneDon").disabled = bugundeMi;
+        $("btnTakBuguneDon").classList.toggle("aktif-filtre-btn", !bugundeMi);
+      }
+      const { oncelikSet } = yogunGunOncelikHaritasiOlustur(gercekBugun);
       const gunOncelikli = oncelikSet.has(refTarih);
 
       $("btnPerIkiAy").classList.toggle("aktif-filtre-btn", state.periyot === "ikiay");
@@ -4489,7 +4676,7 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
       const list = state.dersler.filter(d => d.ders_tarihi === refTarih && d.durum !== "İPTAL EDİLDİ").sort(dersSaatKarsilastir);
       const ekSayisi = list.filter(d => dersEkBilgiCoz(d).ekDersMi).length;
 
-      $("takOzet").innerHTML = `Seçili gün: <b>${isoToGunAyYil(refTarih)} (${gunAdi(refTarih)})</b> • Toplam <b>${list.length}</b> ders (${ekSayisi} ek/telafi) • Hafta içi saatler: ${saatlerCalisma()[0]}–21:00 (Oto maks. 3/saat, 4. manuel Ek/Telafi)`;
+      $("takOzet").innerHTML = `Seçili gün: <b>${isoToGunAyYil(refTarih)} (${gunAdi(refTarih)})${bugundeMi ? " • Bugün" : ""}</b> • Toplam <b>${list.length}</b> ders (${ekSayisi} ek/telafi) • Hafta içi saatler: ${saatlerCalisma()[0]}–21:00 (Oto maks. 3/saat, 4. manuel Ek/Telafi)`;
 
       $("takIkiAyGrid").classList.toggle("hidden", state.periyot !== "ikiay");
       $("takHaftaGrid").classList.toggle("hidden", state.periyot !== "hafta");
@@ -4511,8 +4698,7 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
         });
       } else if (state.periyot === "hafta") {
         $("takBaslik").textContent = "Haftalık Ders Takvimi";
-        const d0 = new Date(refTarih + "T12:00:00");
-        const pzt = gunEkle(refTarih, -((d0.getDay() + 6) % 7));
+        const pzt = gunEkle(refTarih, -((isoHaftaGunuIdx(refTarih) + 6) % 7));
         $("takHaftaGrid").innerHTML = Array.from({ length: 7 }, (_, i) => {
           const iso = gunEkle(pzt, i);
           const c = gunDolulukSayisi(iso);
@@ -4583,46 +4769,59 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
     }
 
     window.takvimGunSec = (iso) => {
-      $("takTarih").value = iso;
+      state.seciliTakvimTarihi = iso;
+      if ($("takTarih")) $("takTarih").value = iso;
       if (state.periyot === "ikiay" && state.takIkiAyBas && !iso.startsWith(state.takIkiAyBas.slice(0, 7))) {
-        const refD = new Date(state.takIkiAyBas + "T12:00:00");
-        const nextM = `${refD.getFullYear() + (refD.getMonth() === 11 ? 1 : 0)}-${String(((refD.getMonth() + 1) % 12) + 1).padStart(2, "0")}`;
+        const nextM = ayEkleISO(state.takIkiAyBas, 1).slice(0, 7);
         if (!iso.startsWith(nextM)) state.takIkiAyBas = iso.slice(0, 7) + "-01";
       }
       renderTakvim();
     };
     $("takTarih").onchange = () => {
-      state.takIkiAyBas = ($("takTarih").value || bugunISO()).slice(0, 7) + "-01";
+      const secilen = $("takTarih").value || gercekBugunGetir();
+      state.seciliTakvimTarihi = secilen;
+      state.takIkiAyBas = secilen.slice(0, 7) + "-01";
       renderTakvim();
     };
+    if ($("btnTakBuguneDon")) {
+      $("btnTakBuguneDon").onclick = () => {
+        const b = gercekBugunGetir();
+        state.seciliTakvimTarihi = b;
+        if ($("takTarih")) $("takTarih").value = b;
+        state.takIkiAyBas = b.slice(0, 7) + "-01";
+        renderTakvim();
+      };
+    }
     $("btnPerIkiAy").onclick = () => {
       state.periyot = "ikiay";
-      state.takIkiAyBas = ($("takTarih").value || bugunISO()).slice(0, 7) + "-01";
+      state.takIkiAyBas = (state.seciliTakvimTarihi || $("takTarih").value || gercekBugunGetir()).slice(0, 7) + "-01";
       renderTakvim();
     };
     $("btnPerHafta").onclick = () => { state.periyot = "hafta"; renderTakvim(); };
     $("btnPerGun").onclick = () => { state.periyot = "gun"; renderTakvim(); };
     $("btnTakOnceki").onclick = () => {
-      const cur = $("takTarih").value || bugunISO();
+      const cur = state.seciliTakvimTarihi || $("takTarih").value || gercekBugunGetir();
       if (state.periyot === "ikiay") {
-        const d = new Date((state.takIkiAyBas || cur.slice(0, 7) + "-01") + "T12:00:00");
-        d.setMonth(d.getMonth() - 1);
-        state.takIkiAyBas = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-        $("takTarih").value = state.takIkiAyBas;
+        state.takIkiAyBas = ayEkleISO(state.takIkiAyBas || (cur.slice(0, 7) + "-01"), -1);
+        state.seciliTakvimTarihi = state.takIkiAyBas;
+        if ($("takTarih")) $("takTarih").value = state.takIkiAyBas;
       } else {
-        $("takTarih").value = gunEkle(cur, state.periyot === "hafta" ? -7 : -1);
+        const yeni = gunEkle(cur, state.periyot === "hafta" ? -7 : -1);
+        state.seciliTakvimTarihi = yeni;
+        if ($("takTarih")) $("takTarih").value = yeni;
       }
       renderTakvim();
     };
     $("btnTakSonraki").onclick = () => {
-      const cur = $("takTarih").value || bugunISO();
+      const cur = state.seciliTakvimTarihi || $("takTarih").value || gercekBugunGetir();
       if (state.periyot === "ikiay") {
-        const d = new Date((state.takIkiAyBas || cur.slice(0, 7) + "-01") + "T12:00:00");
-        d.setMonth(d.getMonth() + 1);
-        state.takIkiAyBas = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-        $("takTarih").value = state.takIkiAyBas;
+        state.takIkiAyBas = ayEkleISO(state.takIkiAyBas || (cur.slice(0, 7) + "-01"), 1);
+        state.seciliTakvimTarihi = state.takIkiAyBas;
+        if ($("takTarih")) $("takTarih").value = state.takIkiAyBas;
       } else {
-        $("takTarih").value = gunEkle(cur, state.periyot === "hafta" ? 7 : 1);
+        const yeni = gunEkle(cur, state.periyot === "hafta" ? 7 : 1);
+        state.seciliTakvimTarihi = yeni;
+        if ($("takTarih")) $("takTarih").value = yeni;
       }
       renderTakvim();
     };
@@ -4798,8 +4997,8 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
       if (inserted) state.dersler = [...state.dersler, inserted].sort(dersSaatKarsilastir);
       const yeniToplamHak = Math.max(adayToplamDersSayisi(a.id), state.dersler.filter(d => String(d.aday_id).trim() === String(a.id).trim() && d.durum !== "İPTAL EDİLDİ").length);
       if (kurs?.id) {
-        await db.from("kurs_kayitlari").update({ toplam_ders_hakki: yeniHak }).eq("id", kurs.id);
-        state.kursKayitlari = state.kursKayitlari.map(k => String(k.id) === String(kurs.id) ? { ...k, toplam_ders_hakki: yeniHak } : k);
+        await db.from("kurs_kayitlari").update({ toplam_ders_hakki: yeniToplamHak }).eq("id", kurs.id);
+        state.kursKayitlari = state.kursKayitlari.map(k => String(k.id) === String(kurs.id) ? { ...k, toplam_ders_hakki: yeniToplamHak } : k);
       }
 
       if ($("takManuelEkDersNot")) $("takManuelEkDersNot").value = "";
@@ -5737,20 +5936,27 @@ Motosiklet Eğitmenin Uğurcan 🏍️`;
     $("btnAdaySadeceKaydet").onclick = () => ciftKayitKorumaliCalistir("btnAdaySadeceKaydet", () => yeniAdayKaydet(false), "btnAdaySadeceKaydet");
 
     function baslangicHazirla() {
+      const bugun = bugunISO();
+      state.gercekBugun = bugun;
+      state.seciliTakvimTarihi = bugun;
+      state.aktifSekme = "ana";
       gunlukSozGuncelle(false);
-      if ($("aBasTarih")) $("aBasTarih").value = bugunISO();
-      if ($("takTarih")) $("takTarih").value = bugunISO();
-      if ($("planTarih")) $("planTarih").value = bugunISO();
-      if ($("sgTarih")) $("sgTarih").value = ilkHaftasonuCiftiniBul(bugunISO()).cts;
+      if ($("aBasTarih")) $("aBasTarih").value = bugun;
+      if ($("takTarih")) $("takTarih").value = bugun;
+      if ($("planTarih")) $("planTarih").value = bugun;
+      if ($("sgTarih")) $("sgTarih").value = ilkHaftasonuCiftiniBul(bugun).cts;
       selectleriDoldur();
       maasAySecenekleriniDoldur();
       renderGunChips("aGunPills", state.aGunler, "toggleAGun");
       renderGunChips("pGunPills", state.pGunler, "togglePGun");
-      renderSinavSecici("aSinavSecici", "aSinavTarih", bugunISO(), null);
+      renderSinavSecici("aSinavSecici", "aSinavTarih", bugun, null);
       dersAlaniSayfasiniGuncelle();
-      openView(state.aktifSekme || kayitliSekmeOku() || "ana");
+      openView("ana");
       initAuth();
-      setInterval(dersBitisKontrol, 30000);
+      setInterval(() => {
+        gunDegisimKontrol("timer");
+        dersBitisKontrol();
+      }, 30000);
     }
 
     baslangicHazirla();
