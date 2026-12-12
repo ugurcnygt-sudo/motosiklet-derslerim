@@ -1,0 +1,20 @@
+{
+  "name": "Motosiklet Derslerim",
+  "short_name": "Derslerim",
+  "description": "Motosiklet direksiyon eğitmeni günlük ders programı, otomatik planlama, sınav ve kazanç yönetim uygulaması.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070d1b",
+  "theme_color": "#070d1b",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23070d1b'/%3E%3Ccircle cx='144' cy='336' r='70' fill='none' stroke='%23f59e0b' stroke-width='26'/%3E%3Ccircle cx='368' cy='336' r='70' fill='none' stroke='%23f59e0b' stroke-width='26'/%3E%3Cpath d='M144 336 L224 210 L328 210 L368 336 M224 210 L192 154 L152 154 M304 210 L342 146 L388 146' fill='none' stroke='%23ffffff' stroke-width='26' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
