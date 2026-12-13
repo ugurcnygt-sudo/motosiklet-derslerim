@@ -6275,12 +6275,29 @@
         const { data: sessData } = await db.auth.getSession();
         const token = sessData?.session?.access_token;
         if (token && typeof fetch === "function") {
+          const proaktif = akilliProaktifKontrol();
+          const cakismalar = proaktif.filter(b => b.baslik === "Motor Çakışması");
+          const buAyK = ayKazancHesapla(bugunISO().slice(0, 7));
+          const bugunT = bugunISO();
+          const bugunD = state.dersler.filter(d => d.ders_tarihi === bugunT && d.durum !== "İPTAL EDİLDİ");
           const ozetBaglam = {
-            bugun: bugunISO(),
+            bugun: bugunT,
+            bugun_ders_sayisi: bugunD.length,
+            bugun_aday_sayisi: new Set(bugunD.map(d => String(d.aday_id))).size,
             aktif_aday_sayisi: state.adaylar.filter(a => adayDurumTuru(a) === "aktif").length,
-            motosikletler: state.motosikletler.map(m => ({ id: m.id, ad: `${m.marka} ${m.model}`, plaka: m.plaka, sinif: motorSinifi(m), durum: m.durum })),
-            proaktif_bulgular: akilliProaktifKontrol(),
-            bu_ay_ozet: ayKazancHesapla(bugunISO().slice(0, 7))
+            motosikletler: state.motosikletler.map(m => ({ ad: `${m.marka} ${m.model}`, plaka: m.plaka || "Plakasız", sinif: motorSinifi(m), durum: m.durum, km: m.guncel_km || 0, bakim_araligi: m.bakim_araligi_km || 5000 })),
+            cakisma_sayisi: cakismalar.length,
+            cakisma_detaylari: cakismalar.map(c => c.detay),
+            proaktif_bulgular: proaktif.map(b => ({ seviye: b.seviye, baslik: b.baslik, detay: b.detay })),
+            bu_ay_kazanc: {
+              normal_saat: buAyK.normalSaat,
+              saat_ucreti_tl: buAyK.saatUcret,
+              normal_ucret_tl: buAyK.normalUcret,
+              sinav_saat: buAyK.sinavSaat,
+              sinav_ucreti_tl: buAyK.sinavUcret,
+              ozel_ders_payi_tl: buAyK.ozelPay,
+              toplam_hak_edis_tl: buAyK.toplamHakEdis
+            }
           };
           const resp = await fetch(`${SUPABASE_URL}/functions/v1/ai-assistant`, {
             method: "POST",
@@ -6301,7 +6318,7 @@
       }
 
       if (!sonuc) sonuc = akilliYerelSoruYanitla(soru);
-      sonAiOneriler = Array.isArray(sonuc.proposals) ? sonuc.proposals : [];
+      sonAiOneriler = Array.isArray(sonuc.proposals) ? sonuc.proposals.filter(p => p && p.title && ["ders_tasi", "motor_degistir"].includes(p.type) && p.ders_id) : [];
 
       if (box) {
         box.innerHTML = `
