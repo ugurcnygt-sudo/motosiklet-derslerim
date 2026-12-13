@@ -6134,7 +6134,9 @@
           bulgular.push({
             seviye: "kritik",
             baslik: "Motor Çakışması",
-            detay: `${m ? `${m.marka} ${m.model} (${m.plaka || ""})` : "Motor"} ${list[0].ders_tarihi} ${String(list[0].baslangic_saati).slice(0, 5)} saatinde ${list.length} derse atanmış.`
+            detay: `${m ? `${m.marka} ${m.model} (${m.plaka || ""})` : "Motor"} ${list[0].ders_tarihi} ${String(list[0].baslangic_saati).slice(0, 5)} saatinde ${list.length} derse atanmış.`,
+            aksiyonTur: "takvim",
+            hedefId: list[0].ders_tarihi
           });
         }
       });
@@ -6149,7 +6151,9 @@
           bulgular.push({
             seviye: "uyari",
             baslik: "Sınava Yetişme Riski",
-            detay: `${a.ad_soyad} (${sinavT} sınavı): ${topDers}/${Number(a.ders_hedef) || 7} ders planlı.`
+            detay: `${a.ad_soyad} (${sinavT} sınavı): ${topDers}/${Number(a.ders_hedef) || 7} ders planlı.`,
+            aksiyonTur: "planlama",
+            hedefId: a.id
           });
         }
         const eksik = adayEksikMi(a);
@@ -6157,7 +6161,9 @@
           bulgular.push({
             seviye: "uyari",
             baslik: "Eksik Aday Bilgisi",
-            detay: `${a.ad_soyad}: ${eksik.join(", ")} eksik.`
+            detay: `${a.ad_soyad}: ${eksik.join(", ")} eksik.`,
+            aksiyonTur: "aday",
+            hedefId: a.id
           });
         }
       });
@@ -6171,13 +6177,17 @@
           bulgular.push({
             seviye: etk.length ? "kritik" : "bilgi",
             baslik: "Bakımda Motosiklet",
-            detay: `${m.marka} ${m.model} bakımda (${etk.length} etkilenen aday).`
+            detay: `${m.marka} ${m.model} bakımda (${etk.length} etkilenen aday).`,
+            aksiyonTur: etk.length ? "bakim_kurtar" : "motor",
+            hedefId: m.id
           });
         } else if (km > 0 && km >= aralik * 0.9) {
           bulgular.push({
             seviye: "uyari",
             baslik: "Bakım Yaklaşıyor",
-            detay: `${m.marka} ${m.model} (${km}/${aralik} km).`
+            detay: `${m.marka} ${m.model} (${km}/${aralik} km).`,
+            aksiyonTur: "motor",
+            hedefId: m.id
           });
         }
       });
@@ -6190,7 +6200,9 @@
         bulgular.push({
           seviye: "bilgi",
           baslik: "Verimlilik Önerisi",
-          detay: `${tekDersGunler.slice(0, 3).join(", ")} tarihinde yalnızca 1 ders planlı; diğer günlere birleştirme değerlendirilebilir.`
+          detay: `${tekDersGunler.slice(0, 3).join(", ")} tarihinde yalnızca 1 ders planlı; diğer günlere birleştirme değerlendirilebilir.`,
+          aksiyonTur: "takvim",
+          hedefId: tekDersGunler[0]
         });
       }
 
@@ -6239,13 +6251,35 @@
     }
 
     let sonAiOneriler = [];
+    window.proaktifDuzelt = (aksiyonTur, hedefId) => {
+      if (aksiyonTur === "motor") {
+        motorDuzenleModal(hedefId);
+      } else if (aksiyonTur === "bakim_kurtar") {
+        bakimKurtarmaModalAc(hedefId);
+      } else if (aksiyonTur === "aday") {
+        modalKapat("genelModal");
+        adayProfilineGit(hedefId);
+      } else if (aksiyonTur === "planlama") {
+        modalKapat("genelModal");
+        planlamaAdayAc(hedefId);
+      } else if (aksiyonTur === "takvim") {
+        modalKapat("genelModal");
+        if (hedefId) state.seciliTakvimTarihi = hedefId;
+        openView("takvim");
+      }
+    };
     window.akilliYardimciModalAc = () => {
       const bulgular = akilliProaktifKontrol();
       $("genelModalBaslik").textContent = "✨ Akıllı Yardımcı & Proaktif Kontrol";
       $("genelModalGovde").innerHTML = `
         <div class="participant-row" style="margin-bottom:10px;">
-          <div><b>Proaktif Sistem Kontrolü (${bulgular.length} Tespit)</b></div>
-          ${bulgular.length ? bulgular.slice(0, 5).map(b => `<div class="sub">• <b>${escHtml(b.baslik)}:</b> ${escHtml(b.detay)}</div>`).join("") : '<div class="sub" style="color:#86efac;">Program, motorlar ve aday kayıtları tutarlı.</div>'}
+          <div style="margin-bottom:6px;"><b>Proaktif Sistem Kontrolü (${bulgular.length} Tespit)</b></div>
+          ${bulgular.length ? bulgular.map(b => `
+            <div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+              <div class="sub" style="flex:1;">• <b>${escHtml(b.baslik)}:</b> ${escHtml(b.detay)}</div>
+              ${b.aksiyonTur ? `<button type="button" class="btn btn-sm btn-amber" onclick="proaktifDuzelt('${escHtml(b.aksiyonTur)}','${escHtml(String(b.hedefId || ""))}')">🔧 Düzelt</button>` : ""}
+            </div>
+          `).join("") : '<div class="sub" style="color:#86efac;">Program, motorlar ve aday kayıtları tutarlı.</div>'}
         </div>
         <div class="field" style="margin-bottom:8px;">
           <label for="aiSoruInput">Doğal Türkçe Soru Sor</label>
