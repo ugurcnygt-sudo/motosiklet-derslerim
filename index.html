@@ -2359,6 +2359,14 @@
     // Working hours: Normal 15:00-21:00 (starts 15:00..20:00), Holiday 11:00-21:00 (starts 11:00..20:00)
     // 15:00 and 16:00 are Dış Parkur; normal hours are 17:00-20:00 (or 11:00-20:00 exc 15:00/16:00 in holiday mode)
     const DIS_PARKUR_SAATLER = ["16:00", "15:00"];
+    function disParkurDersUygunMu(aday, dersNo) {
+      const sinif = aday?.sinif || "A2";
+      if (sinif === "A") {
+        if (bilmeyenMi(aday)) return dersNo >= 5;
+        return dersNo === 3 || dersNo >= 5;
+      }
+      return dersNo >= 4;
+    }
     function isDisParkurSaat(saat) {
       const s = String(saat || "").slice(0, 5);
       return s === "15:00" || s === "16:00";
@@ -2612,7 +2620,7 @@
               const maxCap = gunMaksOto;
               if (ayniSaat.length >= maxCap) continue;
 
-              if (bilmeyenMi(aday) && dersNo <= 3 && isDisParkurSaat(saat)) continue;
+              if (!disParkurDersUygunMu(aday, dersNo) && isDisParkurSaat(saat)) continue;
 
               let bilmeyenCeza = 0;
               if (dersNo <= 2 && bilmeyenMi(aday)) {
@@ -2733,7 +2741,7 @@
 
         const mevcutDisSay = [...mevcutAktif, ...taslak].filter(d => isDisParkurSaat(d.baslangic_saati) || d.ders_tipi === "Dış Parkur").length;
         const hedefGun = geriHedefTarihler[idx] || "";
-        const disParkurIzinli = (mevcutDisSay < 2) && (bilmeyenMi(aday) ? (dersNo >= 4) : ((sinif === "A") ? (dersNo >= 5) : (dersNo >= 4)));
+        const disParkurIzinli = (mevcutDisSay < 2) && disParkurDersUygunMu(aday, dersNo);
         const gerekenDis = Math.max(0, 2 - mevcutDisSay);
         // Öncelik: 4-7 (A için 5-7, bilmeyen için kesinlikle 4+) arasında en fazla 2 adet 15:00/16:00 Dış Parkur dersi planla
         const mevcutDisAktifSecim = disParkurIzinli
