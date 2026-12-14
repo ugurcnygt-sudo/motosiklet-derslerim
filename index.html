@@ -1782,6 +1782,13 @@
           delete clean[m[1]];
           continue;
         }
+        if (/violates check constraint|check constraint/i.test(msg)) {
+          let changed = false;
+          for (const col of ["asama", "ehliyet_sinifi", "mevcut_asama"]) {
+            if (clean[col] === "A1") { clean[col] = "A2"; changed = true; }
+          }
+          if (changed) continue;
+        }
         return res;
       }
       return { data: null, error: { message: "Şema uyumluluk hatası." } };
@@ -3499,7 +3506,7 @@
     window.tekDersMotorKaydet = async (dersId) => {
       const mId = $("mdlMotorSec").value;
       const m = motorBul(mId);
-      const { error } = await db.from("dersler").update({ motosiklet_id: mId, asama: m ? motorSinifi(m).replace("_OTO", "") : "A2" }).eq("id", dersId);
+      const { error } = await safeDbWrite("dersler", "update", { motosiklet_id: mId, asama: m ? motorSinifi(m).replace("_OTO", "") : "A2" }, "id", dersId);
       if (error) return toast("Güncellenemedi: " + error.message);
       const d = state.dersler.find(x => String(x.id) === String(dersId));
       if (d) { d.motosiklet_id = mId; if (m) d.asama = motorSinifi(m).replace("_OTO", ""); }
@@ -3592,7 +3599,7 @@
         return;
       }
       const h = parseInt(saat.split(":")[0], 10) || 17;
-      const { data, error } = await db.from("dersler").insert({
+      const { data, error } = await safeDbWrite("dersler", "insert", {
         kullanici_id: state.user.id,
         aday_id: adayId,
         motosiklet_id: motorId || null,
@@ -3603,7 +3610,7 @@
         ders_tipi: "Normal",
         durum: "PLANLANDI",
         birim_ucret: Number(state.ayarlar.normal_ders_ucreti) || 380
-      }).select().single();
+      });
       if (error) return toast("Eklenemedi: " + error.message);
       if (data) state.dersler.push(data);
       modalKapat("genelModal");
@@ -4835,11 +4842,12 @@
         aktifAdayBarGuncelle();
       }
 
-      const { data: kData } = await safeDbWrite("kurs_kayitlari", "insert", {
+      const { data: kData, error: kErr } = await safeDbWrite("kurs_kayitlari", "insert", {
         kullanici_id: state.user.id, aday_id: aData.id, ehliyet_sinifi: sinif.replace("_OTO", ""),
         mevcut_asama: sinif.replace("_OTO", ""), toplam_ders_hakki: hedef, kalan_ders_hakki: hedef,
         baslangic_motosiklet_id: mId, motosiklet_id: mId, durum: "Aktif"
       });
+      if (kErr) toast("Motosiklet/kurs kaydı uyarısı: " + kErr.message);
       if (kData) state.kursKayitlari.unshift(kData);
 
       $("adayEkleKutusu").classList.add("hidden");
@@ -5000,7 +5008,7 @@
             (String(x.motosiklet_id || "") === String(mId) || (plaka && normalizePlaka(motorBul(x.motosiklet_id)?.plaka) === plaka))
           );
           if (cakismaVar) { cakisan++; continue; }
-          const { error: dUpdErr } = await db.from("dersler").update({ motosiklet_id: mId, asama: adaySinif.replace("_OTO", "") }).eq("id", gd.id);
+          const { error: dUpdErr } = await safeDbWrite("dersler", "update", { motosiklet_id: mId, asama: adaySinif.replace("_OTO", "") }, "id", gd.id);
           if (!dUpdErr) { gd.motosiklet_id = mId; gd.asama = adaySinif.replace("_OTO", ""); aktarilan++; }
         }
       }
@@ -5430,10 +5438,19 @@
         const res = await db.from("dersler").insert(rowsToInsert).select();
         data = res.data; error = res.error;
         if (!error) break;
-        const m = String(error.message || "").match(/Could not find the '([^']+)' column/i);
+        const errMsg = String(error.message || "");
+        const m = errMsg.match(/Could not find the '([^']+)' column/i);
         if (m && m[1]) {
           rowsToInsert = rowsToInsert.map(r => { const c = { ...r }; delete c[m[1]]; return c; });
           continue;
+        }
+        if (/violates check constraint|check constraint/i.test(errMsg)) {
+          let changed = false;
+          rowsToInsert = rowsToInsert.map(r => {
+            if (r.asama === "A1") { changed = true; return { ...r, asama: "A2" }; }
+            return r;
+          });
+          if (changed) continue;
         }
         break;
       }
