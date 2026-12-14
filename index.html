@@ -3149,7 +3149,7 @@
       if (!MOTO_SOZLERI_300 || !MOTO_SOZLERI_300.length) return;
       state.sozIndex = ((Number(state.sozIndex) || 0) + 1) % MOTO_SOZLERI_300.length;
       const item = MOTO_SOZLERI_300[state.sozIndex];
-      const textEl = $("heroCoverQuote") || $("bottomQuoteText");
+      const textEl = $("heroCoverQuote");
       if (textEl) {
         const words = String(item.text || "").trim().split(/\s+/);
         if (words.length >= 3) {
@@ -3611,7 +3611,7 @@
       const ayniSaat = state.dersler.filter(d => d.ders_tarihi === tarih && String(d.baslangic_saati).slice(0, 5) === saat && d.durum !== "İPTAL EDİLDİ");
       const ekleDersSayCap = state.dersler.filter(d => String(d.aday_id) === String(adayId) && d.durum !== "İPTAL EDİLDİ").length;
       const ekleDersNoCap = ekleDersSayCap + 1;
-      const maxCapManual = saat === "16:00" ? MAKS_MANUEL_SAAT_ADAY : ((ekleDersNoCap === 1 || ekleDersNoCap === 2 || ekleDersNoCap === 4) ? MAKS_OTO_SAAT_ADAY : MAKS_MANUEL_SAAT_ADAY);
+      const maxCapManual = isDisParkurSaat(saat) ? MAKS_MANUEL_SAAT_ADAY : ((ekleDersNoCap === 1 || ekleDersNoCap === 2 || ekleDersNoCap === 4) ? MAKS_OTO_SAAT_ADAY : MAKS_MANUEL_SAAT_ADAY);
       if (ayniSaat.length >= maxCapManual) {
         return toast(maxCapManual === 3 ? "1., 2. ve 4. derslerde 3 kişilik saate 4. kişi eklenemez." : "Saat kapasitesi dolu (maks. 4 aday).");
       }
@@ -3636,9 +3636,19 @@
         `;
         return;
       }
+      if (ekleAdayObj && isDisParkurSaat(saat) && ekleDersSay < 7 && !disParkurDersUygunMu(ekleAdayObj, ekleDersNoCap)) {
+        return toast(ekleDersNoCap === 4 && adaySinifKodu(adayId) === "A"
+          ? "A sınıfında 4. ders (A motora geçiş) Dış Parkur (15:00/16:00) olarak yazılamaz."
+          : "Bilmeyen adayın ilk 3 dersinden biri Dış Parkur (15:00/16:00) olamaz (sadece 8+ ek derste açılır).");
+      }
+      if (state.dersEkleniyor) return;
+      state.dersEkleniyor = true;
+      try {
+      const kursKayit = adayKursBul(adayId);
       const h = parseInt(saat.split(":")[0], 10) || 17;
       const { data, error } = await safeDbWrite("dersler", "insert", {
         kullanici_id: state.user.id,
+        kurs_kayit_id: kursKayit?.id || null,
         aday_id: adayId,
         motosiklet_id: motorId || null,
         ders_tarihi: tarih,
@@ -3654,6 +3664,9 @@
       modalKapat("genelModal");
       toast("Aday derse eklendi.");
       renderAktifSekme();
+      } finally {
+        state.dersEkleniyor = false;
+      }
     };
 
     window.dersDetayRaporOlustur = () => {
@@ -3934,6 +3947,11 @@
         return toast("Adayın bu saatte zaten başka bir dersi var.");
       }
       const sira = adayDersSirasiBul(d);
+      if (isDisParkurSaat(saat) && sira <= 7 && !disParkurDersUygunMu(a, sira)) {
+        return toast(sira === 4 && adaySinifKodu(a.id) === "A"
+          ? "A sınıfında 4. ders Dış Parkur (15:00/16:00) saatine taşınamaz."
+          : "Bilmeyen adayın ilk 3 dersi Dış Parkur (15:00/16:00) saatine taşınamaz.");
+      }
       const mevcutBilmeyenOn = ayniSaatOn.filter(x => { const da = adayBul(x.aday_id); return da && bilmeyenMi(da) && adayDersSirasiBul(x) <= 2; }).length;
       if (!zorla && bilmeyenMi(a) && sira === 1 && mevcutBilmeyenOn >= 1) {
         $("genelModalBaslik").textContent = "Bilmeyen Aday Uyarısı";
@@ -4006,6 +4024,14 @@
         $("genelModal").classList.remove("hidden");
         return;
       }
+      if (isDisParkurSaat(saat) && mevcutSayOn < 7 && !disParkurDersUygunMu(a, dersNoOn)) {
+        return toast(dersNoOn === 4 && adaySinifKodu(adayId) === "A"
+          ? "A sınıfında 4. ders (A motora geçiş) Dış Parkur (15:00/16:00) olarak yazılamaz."
+          : "Bilmeyen adayın ilk 3 dersinden biri Dış Parkur (15:00/16:00) olamaz (sadece 8+ ek derste açılır).");
+      }
+      if (state.dersEkleniyor) return;
+      state.dersEkleniyor = true;
+      try {
       const sinif = adaySinifKodu(adayId);
       const kurs = adayKursBul(adayId);
       const sabitM = adaySabitMotorBul(adayId);
@@ -4036,6 +4062,9 @@
       toast(`${a.ad_soyad} için ${isoToTr(tarih)} ${saat} dersi eklendi.`);
       renderTakvim();
       renderAna();
+      } finally {
+        state.dersEkleniyor = false;
+      }
     };
     $("takTarih").onchange = () => { state.seciliTakvimTarihi = $("takTarih").value || bugunISO(); renderTakvim(); };
     $("btnPerAy").onclick = () => { state.periyot = "ay"; renderTakvim(); };
@@ -6465,7 +6494,8 @@
       if (!file) return;
       try {
         const txt = await file.text();
-        const data = JSON.parse(txt);
+        const parsed = JSON.parse(txt);
+        const data = (parsed && parsed.data && Array.isArray(parsed.data.adaylar)) ? parsed.data : parsed;
         if (!data || !Array.isArray(data.adaylar) || !Array.isArray(data.dersler)) {
           return toast("Geçersiz yedek dosyası formatı.");
         }
