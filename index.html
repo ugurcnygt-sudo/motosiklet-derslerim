@@ -2679,7 +2679,7 @@
         const candDays = [...mevcutAktif.map(d => d.ders_tarihi), ...taslak.map(t => t.ders_tarihi)];
         const adaydaCumaVar = sinavOncesiCuma && candDays.includes(sinavOncesiCuma);
         const adaydaPersembeVar = sinavOncesiPersembe && candDays.includes(sinavOncesiPersembe);
-        function tarama(sadeceAktifGunler, gunRezervKontrol = true) {
+        function tarama(sadeceAktifGunler, gunRezervKontrol = true, maksSaatKapasite = 2) {
           let best = null;
           for (const gun of havuz) {
             if (minGunSiniri && gun <= minGunSiniri) continue;
@@ -2702,9 +2702,12 @@
             if (!sadeceAktifGunler && dayOcc > 0) continue; // Boş gün açma sadece aktif günlerde yer yoksa
             const minGap = candDays.length ? Math.min(...candDays.map(pg => Math.abs(gunFarki(pg, gun)))) : 3;
 
+            const gunMaksOto = (sinavOncesiCuma && gun === sinavOncesiCuma)
+              ? MAKS_OTO_SAAT_ADAY
+              : Math.min(maksSaatKapasite, MAKS_OTO_SAAT_ADAY);
             for (const saat of saatListesi) {
               const ayniSaat = allOnDay.filter(d => String(d.baslangic_saati).slice(0, 5) === saat);
-              const maxCap = saat === "16:00" ? MAKS_MANUEL_SAAT_ADAY : MAKS_OTO_SAAT_ADAY;
+              const maxCap = gunMaksOto;
               if (ayniSaat.length >= maxCap) continue;
 
               let bilmeyenCeza = 0;
@@ -2723,10 +2726,15 @@
               if (!motor) continue;
 
               let score = 0;
-              // Mevcut saati 3 kişiye tamamla (2->3 > 1->2 > boş saat)
-              if (ayniSaat.length > 0 && ayniSaat.length < maxCap) score += 6000;
-              if (ayniSaat.length === 2) score += 1500;
-              else if (ayniSaat.length === 1) score += 1000;
+              if (sinavOncesiCuma && gun === sinavOncesiCuma) {
+                // Sınavdan önceki Cuma günü her saati 3 kişiye kadar doldur (2->3 > 1->2 > boş saat)
+                if (ayniSaat.length === 2) score += 6500;
+                else if (ayniSaat.length === 1) score += 6000;
+              } else {
+                // Diğer tüm günlerde önce 2 kişiye tamamla (1->2), sonra sonraki boş saati aç (0->1); yer kalmazsa 3'e çık
+                if (ayniSaat.length === 1 && maxCap >= 2) score += 6000;
+                else if (ayniSaat.length === 2 && maxCap >= 3) score += 3000;
+              }
               score += bilmeyenCeza;
               // ~3 gün aralık dengesi (5+ günlük büyük boşlukları cezalandır)
               if (minGap === 3) score += 1400;
@@ -2757,8 +2765,15 @@
           }
           return best;
         }
-        // Faz 1: Aktif günler (rezervli) -> Faz 2: Yeni boş gün (rezervli) -> Faz 3: Rezervsiz aktif -> Faz 4: Rezervsiz boş gün
-        return tarama(true, true) || tarama(false, true) || tarama(true, false) || tarama(false, false);
+        // Otomatik planlamada 4. kişi ASLA açılmaz (en fazla 3). Sınav öncesi Cuma 3'lü, diğer günler önce 2'li dolar; yer kalmazsa 3'e çıkar.
+        return tarama(true, true, 2)
+          || tarama(false, true, 2)
+          || tarama(true, false, 2)
+          || tarama(false, false, 2)
+          || tarama(true, true, MAKS_OTO_SAAT_ADAY)
+          || tarama(false, true, MAKS_OTO_SAAT_ADAY)
+          || tarama(true, false, MAKS_OTO_SAAT_ADAY)
+          || tarama(false, false, MAKS_OTO_SAAT_ADAY);
       }
 
       for (let idx = 0; idx < kalanAdet; idx++) {
@@ -2778,10 +2793,11 @@
           ? mevcutA2Gunler[mevcutA2Gunler.length - 1]
           : "";
 
-        const dahaOnce16Var = [...mevcutAktif, ...taslak].some(d => String(d.baslangic_saati || "").slice(0, 5) === "16:00" || d.ders_tipi === "Dış Parkur");
+        const mevcut16Say = [...mevcutAktif, ...taslak].filter(d => String(d.baslangic_saati || "").slice(0, 5) === "16:00" || d.ders_tipi === "Dış Parkur").length;
         const hedefGun = geriHedefTarihler[idx] || "";
-        const disParkurUygun = !dahaOnce16Var && ((sinif === "A") ? (dersNo >= 5) : (dersNo >= 4));
-        // Öncelik: 4-7 (A için 5-7) arasında mevcut 16:00 grubu varsa ona katıl; yoksa 5. derste (veya son şansta) 16:00 aç
+        const disParkurUygun = (mevcut16Say < 2) && ((sinif === "A") ? (dersNo >= 5) : (dersNo >= 4));
+        const gereken16 = Math.max(0, 2 - mevcut16Say);
+        // Öncelik: 4-7 (A için 5-7) arasında en fazla 2 adet 16:00 Dış Parkur dersi planla (16:00 da önce 2 kişiye dolar)
         const mevcut16AktifSecim = disParkurUygun
           ? enIyiSlotSec(["16:00"], buDersSinif, ilkA2MotorId, dersNo, isLastLesson, minGunSiniri, kalanSonraki, adayGunHavuzu, hedefGun)
           : null;
@@ -2789,7 +2805,7 @@
           mevcut16AktifSecim &&
           [...tumAktif, ...taslak].some(d => d.ders_tarihi === mevcut16AktifSecim.gun && String(d.baslangic_saati).slice(0, 5) === "16:00")
         );
-        const disParkurZorunlu = disParkurUygun && (mevcut16GrupVar || dersNo === 5 || isLastLesson);
+        const disParkurZorunlu = disParkurUygun && (mevcut16GrupVar || dersNo === 5 || dersNo === 6 || isLastLesson || kalanSonraki < gereken16);
         let secim = null;
         let is16Exception = false;
         if (disParkurZorunlu) {
@@ -3765,11 +3781,27 @@
           const musait = !adayZaten && ayniSaat.length < maxCap && Boolean(motor) && !bilmeyenCakisma;
           const prioScore = !musait
             ? (bilmeyenCakisma ? 98 : 99)
-            : (s === "16:00" ? 3 : (dorduncuKisiMi ? 4 : (ayniSaat.length > 0 ? (ayniSaat.length === 2 ? 0 : 1) : 2)));
+            : (s === "16:00" ? 3 : (dorduncuKisiMi ? 4 : (ayniSaat.length === 1 ? 0 : (ayniSaat.length === 0 ? 1 : 2))));
           return { s, cnt: ayniSaat.length, maxCap, adayZaten, bilmeyenCakisma, dorduncuKisiMi, motor, musait, prioScore };
         }).sort((a, b) => a.prioScore - b.prioScore || a.s.localeCompare(b.s));
 
         const degistirDers = state.takvimDegistirDersId ? state.dersler.find(x => String(x.id) === String(state.takvimDegistirDersId)) : null;
+        const tumStandartDolu = saatSecenekleri.every(x => !x.musait);
+        const ekSaatSecenekleri = ["21:00", "22:00", "15:00", "14:00", "13:00", "12:00", "11:00", "10:00", "09:00"]
+          .filter(h => !saatHavuzu.includes(h))
+          .map(h => {
+            const hh = parseInt(h.split(":")[0], 10);
+            const bit = `${String(hh + 1).padStart(2, "0")}:00`;
+            return `<option value="${h}" ${h === "21:00" ? "selected" : ""}>${h} (${h}–${bit})</option>`;
+          }).join("");
+        const ekSaatKutuHtml = tumStandartDolu ? `
+          <div style="margin-top:8px;padding:10px;border-radius:10px;border:1px dashed rgba(245,158,11,0.65);background:rgba(245,158,11,0.08);">
+            <div style="font-size:12px;font-weight:800;color:#fbbf24;margin-bottom:6px;">⏰ Tüm Standart Saatler Dolu — Ek Saat Aç</div>
+            <div class="row" style="gap:8px;align-items:center;">
+              <select id="takEkSaatSec" style="flex:1;min-width:130px;">${ekSaatSecenekleri}</select>
+              <button type="button" class="btn btn-sm btn-amber" onclick="takvimEkSaatUygula('${ekleAday.id}','${secili}','${degistirDers ? degistirDers.id : ""}')">${degistirDers ? "🔄 Ek Saate Taşı" : "➕ Ek Saate Yaz"}</button>
+            </div>
+          </div>` : "";
         oncelikSaatHtml = `
           <div class="card" style="background:rgba(15,23,42,0.75);border-color:${degistirDers ? "rgba(59,130,246,0.65)" : "rgba(245,158,11,0.45)"};margin-bottom:10px;">
             <div class="row" style="justify-content:space-between;margin-bottom:8px;">
@@ -3782,10 +3814,10 @@
             </div>
             <div class="tak-prio-grid">
               ${saatSecenekleri.map(x => {
-                const cls = !x.musait ? "disabled" : (x.prioScore <= 1 ? "prio" : (x.dorduncuKisiMi ? "fourth" : "empty"));
+                const cls = !x.musait ? "disabled" : (x.prioScore === 0 ? "prio" : (x.dorduncuKisiMi ? "fourth" : "empty"));
                 const lbl = !x.musait ? (x.adayZaten ? "Aday Bu Saatte" : (x.bilmeyenCakisma ? "⚠ Bu derste 1 bilmeyen aday mevcut" : (x.cnt >= x.maxCap ? "Saat Dolu" : "Motor Meşgul")))
-                  : (x.prioScore <= 1 ? "★ Öncelikli (Saati 3'e Tamamla)" : (x.dorduncuKisiMi ? "4. Kişi (Manuel)" : (x.s === "16:00" ? "16:00 İstisna" : "Boş Saat")));
-                const lblColor = !x.musait ? "#fca5a5" : (x.prioScore <= 1 ? "#86efac" : (x.dorduncuKisiMi ? "#fbbf24" : "#93c5fd"));
+                  : (x.prioScore === 0 ? "★ Öncelikli (2 Kişiye Tamamla)" : (x.prioScore === 1 ? "Boş Saat (Öncelikli)" : (x.prioScore === 2 ? "3. Kişi (Yer Kalmazsa)" : (x.dorduncuKisiMi ? "4. Kişi (Manuel)" : "16:00 İstisna"))));
+                const lblColor = !x.musait ? "#fca5a5" : (x.prioScore === 0 ? "#86efac" : (x.dorduncuKisiMi ? "#fbbf24" : "#93c5fd"));
                 const tikAction = degistirDers
                   ? `takvimDersDegistirKaydet('${degistirDers.id}','${secili}','${x.s}')`
                   : `takvimHizliDersEkle('${ekleAday.id}','${secili}','${x.s}')`;
@@ -3796,6 +3828,7 @@
                   </button>`;
               }).join("")}
             </div>
+            ${ekSaatKutuHtml}
           </div>`;
       }
       const saatGruplari = new Map();
@@ -3934,12 +3967,20 @@
       toast(`Ders ${isoToTr(tarih)} ${saat} olarak değiştirildi.`);
       adayProfilineGit(a.id);
     };
+    window.takvimEkSaatUygula = async (adayId, tarih, degistirDersId = "") => {
+      const secSaat = $("takEkSaatSec")?.value || "21:00";
+      if (degistirDersId) return takvimDersDegistirKaydet(degistirDersId, tarih, secSaat);
+      return takvimHizliDersEkle(adayId, tarih, secSaat);
+    };
     window.takvimHizliDersEkle = async (adayId, tarih, saat, zorla = false) => {
       if (!state.user) return;
       const a = adayBul(adayId);
       if (!a) return;
       const engel = adayPlanlamaEngeliBul(adayId);
       if (engel.length) return planlamaEngeliUyarisiGoster(adayId, engel);
+      const ayniSaatHizli = state.dersler.filter(d => d.ders_tarihi === tarih && String(d.baslangic_saati).slice(0, 5) === saat && d.durum !== "İPTAL EDİLDİ");
+      if (ayniSaatHizli.some(d => String(d.aday_id) === String(adayId))) return toast("Bu aday zaten bu saatte kayıtlı.");
+      if (ayniSaatHizli.length >= MAKS_MANUEL_SAAT_ADAY) return toast("Bu ek saatte maksimum 4 aday kapasitesi doludur.");
       const mevcutSayOn = state.dersler.filter(d => String(d.aday_id) === String(adayId) && d.durum !== "İPTAL EDİLDİ").length;
       const dersNoOn = mevcutSayOn + 1;
       const ayniSaatOn = state.dersler.filter(d => d.ders_tarihi === tarih && String(d.baslangic_saati).slice(0, 5) === saat && d.durum !== "İPTAL EDİLDİ");
