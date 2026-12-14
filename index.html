@@ -19,13 +19,13 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
-      --bg: #070d1b;
-      --bg-elev: #0b1426;
-      --card: #111c33;
-      --card-2: #172440;
-      --card-hover: #1c2c4d;
-      --border: rgba(148, 163, 184, 0.16);
-      --border-strong: rgba(148, 163, 184, 0.28);
+      --bg: #0a1326;
+      --bg-elev: #101d38;
+      --card: #152442;
+      --card-2: #1c2f54;
+      --card-hover: #223863;
+      --border: rgba(148, 163, 184, 0.20);
+      --border-strong: rgba(148, 163, 184, 0.34);
       --text: #f8fafc;
       --text-soft: #cbd5e1;
       --muted: #94a3b8;
@@ -45,7 +45,7 @@
       margin: 0;
       padding: 0;
       background:
-        radial-gradient(ellipse 95% 420px at 50% -40px, rgba(245, 158, 11, 0.11) 0%, rgba(37, 99, 235, 0.08) 46%, transparent 100%),
+        radial-gradient(ellipse 100% 460px at 50% -30px, rgba(245, 158, 11, 0.16) 0%, rgba(56, 189, 248, 0.11) 48%, transparent 100%),
         var(--bg);
       color: var(--text);
       font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
@@ -252,18 +252,18 @@
       position: relative;
       border-radius: 22px;
       overflow: hidden;
-      min-height: 188px;
-      border: 1px solid rgba(245, 158, 11, 0.32);
-      background: #0d1629;
+      min-height: 192px;
+      border: 1px solid rgba(251, 191, 36, 0.42);
+      background: #101c36;
       margin-bottom: 13px;
       display: flex;
       flex-direction: column;
       justify-content: center;
       padding: 18px 16px;
       box-shadow:
-        0 16px 38px rgba(0, 0, 0, 0.58),
-        0 0 28px rgba(245, 158, 11, 0.09),
-        inset 0 1px 0 rgba(255, 255, 255, 0.16);
+        0 14px 34px rgba(0, 0, 0, 0.45),
+        0 0 32px rgba(245, 158, 11, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22);
     }
     .hero-cover-bg {
       position: absolute;
@@ -277,52 +277,41 @@
     .hero-cover-scrim {
       position: absolute;
       inset: 0;
-      background: linear-gradient(96deg, rgba(6, 11, 24, 0.94) 0%, rgba(6, 11, 24, 0.72) 48%, rgba(6, 11, 24, 0.14) 100%);
+      background: linear-gradient(96deg, rgba(10, 18, 38, 0.72) 0%, rgba(10, 18, 38, 0.34) 46%, rgba(10, 18, 38, 0.02) 100%);
       z-index: 1;
       pointer-events: none;
     }
     .hero-cover-content {
       position: relative;
       z-index: 2;
-      max-width: 62%;
+      max-width: 60%;
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
     .hero-quote {
       font-size: 14.5px;
-      font-weight: 600;
-      color: #f8fafc;
+      font-weight: 700;
+      color: #ffffff;
       line-height: 1.42;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.78);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
     }
     .hero-signature {
       position: relative;
       display: inline-block;
       align-self: flex-start;
-      font-family: "Kaushan Script", "Apple Chancery", cursive;
-      font-size: 26px;
+      font-family: "Kaushan Script", "Brush Script MT", "Apple Chancery", cursive;
+      font-size: 27px;
       font-weight: 400;
-      line-height: 1.08;
-      letter-spacing: 0.4px;
-      transform: rotate(-2.5deg) skewX(-5deg);
+      line-height: 1.1;
+      letter-spacing: 0.3px;
+      transform: rotate(-2deg);
       transform-origin: left center;
-      background: linear-gradient(180deg, #fef08a 0%, #fbbf24 48%, #ea580c 100%);
+      background: linear-gradient(180deg, #fffbeb 0%, #fde047 40%, #f59e0b 82%, #ea580c 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 12px rgba(245, 158, 11, 0.42));
-      padding: 0 8px 5px 0;
-    }
-    .hero-signature::after {
-      content: "";
-      position: absolute;
-      left: 2px;
-      right: 10%;
-      bottom: 0;
-      height: 2.5px;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #fde047 0%, #f59e0b 55%, rgba(234, 88, 12, 0) 100%);
-      opacity: 0.9;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 14px rgba(251, 191, 36, 0.55));
+      padding: 0 6px 2px 0;
     }
     .hero-edit-btn {
       position: absolute;
@@ -620,7 +609,7 @@
       content: "";
       position: absolute;
       inset: 0;
-      background: linear-gradient(96deg, rgba(6, 11, 24, 0.95) 0%, rgba(6, 11, 24, 0.72) 52%, rgba(6, 11, 24, 0.18) 100%);
+      background: linear-gradient(96deg, rgba(10, 18, 38, 0.74) 0%, rgba(10, 18, 38, 0.36) 52%, rgba(10, 18, 38, 0.04) 100%);
       z-index: 1;
       pointer-events: none;
     }
@@ -646,15 +635,48 @@
       text-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
     }
     .bottom-quote-topic {
-      margin-top: 6px;
-      font-size: 10.5px;
-      font-weight: 800;
-      color: var(--amber-light);
-      letter-spacing: 0.45px;
-      text-transform: uppercase;
+      display: none !important;
+    }
+    .sec-title-btn {
       display: inline-flex;
       align-items: center;
+      gap: 8px;
+      font-size: 15.5px;
+      font-weight: 800;
+      color: #ffffff;
+      background: transparent;
+      border: none;
+      padding: 4px 6px 4px 0;
+      cursor: pointer;
+      border-radius: 10px;
+      transition: opacity 0.15s ease;
+    }
+    .sec-title-btn:active { opacity: 0.72; }
+    .detail-slot-pills {
+      display: flex;
       gap: 6px;
+      overflow-x: auto;
+      padding: 2px 0 8px;
+      margin-bottom: 6px;
+      scrollbar-width: none;
+    }
+    .detail-slot-pills::-webkit-scrollbar { display: none; }
+    .detail-slot-pill {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-soft);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .detail-slot-pill.active {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.65);
+      color: #fde68a;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.22);
     }
 
     /* Standard Dark Cards & Inputs for Secondary Views */
@@ -1258,10 +1280,11 @@
 
       <!-- Daily Program Header -->
       <div class="sec-head">
-        <div class="sec-title-row">
+        <button type="button" class="sec-title-btn" onclick="gunlukProgramDetayAc()">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           <span>Günlük Ders Programı</span>
-        </div>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
         <button type="button" class="sec-date-btn" onclick="openView('takvim')">
           <span id="homeDateLabel">Bugün</span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
@@ -2424,10 +2447,9 @@
       try { state.ozelTahsilatMap = JSON.parse(localStorage.getItem("moto_ozel_tah_" + u) || "{}") || {}; } catch (_e) {}
       try { state.bildirimTetiklenen = JSON.parse(localStorage.getItem("moto_notif_sent_" + u) || "{}") || {}; } catch (_e) {}
       try {
-        const cov = localStorage.getItem("moto_kapak_" + u);
-        if (cov) {
+        const cov = localStorage.getItem("moto_kapak_v2_" + u);
+        if (cov && $("heroCoverImg")) {
           $("heroCoverImg").src = cov;
-          $("bottomQuoteImg").src = cov;
         }
       } catch (_e) {}
       try {
@@ -3612,6 +3634,18 @@
       state.seciliDetaySaat = String(saat).slice(0, 5);
       openView("ders-detay");
     };
+    window.gunlukProgramDetayAc = () => {
+      const tarih = bugunISO();
+      const bugunSaatler = [...new Set(
+        state.dersler
+          .filter(d => d.ders_tarihi === tarih && d.durum !== "İPTAL EDİLDİ")
+          .map(d => String(d.baslangic_saati || "").slice(0, 5))
+          .filter(Boolean)
+      )].sort();
+      const simdiSaat = `${String(new Date().getHours()).padStart(2, "0")}:00`;
+      const secili = bugunSaatler.find(s => s >= simdiSaat) || bugunSaatler[0] || simdiSaat;
+      dersDetayAc(tarih, secili);
+    };
     function renderDersDetay() {
       const tarih = state.seciliDetayTarih || bugunISO();
       const saat = state.seciliDetaySaat || "17:00";
@@ -3621,7 +3655,16 @@
       const z = saatZamanDurumu(tarih, saat);
       const motorSayisi = new Set(list.map(d => d.motosiklet_id).filter(Boolean)).size;
 
-      $("dersDetayOzet").innerHTML = `
+      const gunSaatleri = [...new Set(
+        state.dersler
+          .filter(d => d.ders_tarihi === tarih && d.durum !== "İPTAL EDİLDİ")
+          .map(d => String(d.baslangic_saati || "").slice(0, 5))
+          .filter(Boolean)
+      )].sort();
+      const saatPillsHtml = gunSaatleri.length > 1
+        ? `<div class="detail-slot-pills">${gunSaatleri.map(s => `<button type="button" class="detail-slot-pill ${s === saat ? "active" : ""}" onclick="dersDetayAc('${tarih}','${s}')">${s}</button>`).join("")}</div>`
+        : "";
+      $("dersDetayOzet").innerHTML = `${saatPillsHtml}
         <div class="detail-hero">
           <div class="row" style="justify-content:space-between;">
             <div class="row">
@@ -6266,15 +6309,16 @@
     };
     window.kapakUygula = (src) => {
       $("heroCoverImg").src = src;
-      $("bottomQuoteImg").src = src;
-      try { localStorage.setItem("moto_kapak_" + uidKey(), src); } catch (_e) {}
+      try { localStorage.setItem("moto_kapak_v2_" + uidKey(), src); } catch (_e) {}
       modalKapat("kapakModal");
       toast("Kapak fotoğrafı güncellendi.");
     };
     window.kapakVarsayilanaDon = () => {
-      try { localStorage.removeItem("moto_kapak_" + uidKey()); } catch (_e) {}
+      try {
+        localStorage.removeItem("moto_kapak_v2_" + uidKey());
+        localStorage.removeItem("moto_kapak_" + uidKey());
+      } catch (_e) {}
       $("heroCoverImg").src = VARSAYILAN_KAPAK_SRC;
-      $("bottomQuoteImg").src = VARSAYILAN_KAPAK_SRC;
       modalKapat("kapakModal");
       toast("Varsayılan kapak fotoğrafına dönüldü.");
     };
