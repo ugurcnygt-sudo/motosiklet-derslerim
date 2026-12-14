@@ -2765,14 +2765,15 @@
           }
           return best;
         }
-        // Otomatik planlamada 4. kişi ASLA açılmaz (en fazla 3). Sınav öncesi Cuma 3'lü, diğer günler önce 2'li dolar; yer kalmazsa 3'e çıkar.
+        // Önce açık günleri (rezervli -> rezervsiz) 2 kişiye kadar doldur; ancak açık günlerde yer yoksa yeni gün aç!
+        // En son çare olarak 3. kişiye çık (4. kişi ASLA açılmaz).
         return tarama(true, true, 2)
-          || tarama(false, true, 2)
           || tarama(true, false, 2)
+          || tarama(false, true, 2)
           || tarama(false, false, 2)
           || tarama(true, true, MAKS_OTO_SAAT_ADAY)
-          || tarama(false, true, MAKS_OTO_SAAT_ADAY)
           || tarama(true, false, MAKS_OTO_SAAT_ADAY)
+          || tarama(false, true, MAKS_OTO_SAAT_ADAY)
           || tarama(false, false, MAKS_OTO_SAAT_ADAY);
       }
 
@@ -2809,8 +2810,12 @@
         let secim = null;
         let is16Exception = false;
         if (disParkurZorunlu) {
-          // A1/A2/A2_OTO için 4-7, A için 5-7 derslerinden birinde bir defaya mahsus 16:00 Dış Parkur
+          // A1/A2/A2_OTO için 4-7, A için 5-7 derslerinden en fazla 2 adet 16:00 Dış Parkur (önce açık günlerdeki 16:00'ları doldur)
           secim = mevcut16AktifSecim || enIyiSlotSec(["16:00"], buDersSinif, ilkA2MotorId, dersNo, isLastLesson, minGunSiniri, kalanSonraki, adayGunHavuzu, hedefGun);
+          if (secim && secim.dayOcc === 0 && tumIsGunleriHavuzu.length) {
+            const acikGun16 = enIyiSlotSec(["16:00"], buDersSinif, ilkA2MotorId, dersNo, isLastLesson, minGunSiniri, kalanSonraki, tumIsGunleriHavuzu, hedefGun);
+            if (acikGun16 && acikGun16.dayOcc > 0) secim = acikGun16;
+          }
           if (!secim && tumIsGunleriHavuzu.length) {
             secim = enIyiSlotSec(["16:00"], buDersSinif, ilkA2MotorId, dersNo, isLastLesson, minGunSiniri, kalanSonraki, tumIsGunleriHavuzu, hedefGun);
             if (secim) {
@@ -3881,7 +3886,7 @@
       const a = adayId ? adayBul(adayId) : null;
       toast(`${a ? a.ad_soyad + " dersi" : "Ders"} silindi.`);
       renderTakvim();
-      renderAnaSayfa();
+      renderAna();
     };
     window.adayTakvimdenDersEkle = (adayId) => {
       if (!adayId) return;
@@ -4028,7 +4033,7 @@
       if (data) state.dersler.push(data);
       toast(`${a.ad_soyad} için ${isoToTr(tarih)} ${saat} dersi eklendi.`);
       renderTakvim();
-      renderAnaSayfa();
+      renderAna();
     };
     $("takTarih").onchange = () => { state.seciliTakvimTarihi = $("takTarih").value || bugunISO(); renderTakvim(); };
     $("btnPerAy").onclick = () => { state.periyot = "ay"; renderTakvim(); };
