@@ -1976,9 +1976,18 @@
         } else {
           throw new Error("Unsupported op: " + op);
         }
-        const res = await q;
+        let res;
+        try {
+          res = await q;
+        } catch (netErr) {
+          res = { data: null, error: { message: netErr?.message || "Load failed" } };
+        }
         if (!res.error) return res;
         const msg = String(res.error.message || "");
+        if (/load failed|failed to fetch|networkerror|timeout|502|503|504/i.test(msg) && attempt < 3) {
+          await new Promise(r => setTimeout(r, 250 * (attempt + 1)));
+          continue;
+        }
         const m = msg.match(/Could not find the '([^']+)' column/i);
         if (m && m[1] && Object.prototype.hasOwnProperty.call(clean, m[1])) {
           if (!unsupportedCols[table]) unsupportedCols[table] = new Set();
@@ -2601,9 +2610,11 @@
               if (gunRezervKontrol && !isLastLesson && (gun === sinavOncesiCuma || gun === sinavOncesiPersembe)) continue;
             }
             // Kalan derslerin sığabilmesi için sınavdan önce yeterli iş günü bırak
-            if (gunRezervKontrol && kalanSonraki > 0) {
-              const sonrakiUygunGun = havuz.filter(hg => hg > gun && !taslak.some(t => t.ders_tarihi === hg)).length;
-              if (sonrakiUygunGun < kalanSonraki) continue;
+            if (kalanSonraki > 0 && (gunRezervKontrol || (sinif === "A" && dersNo <= 3))) {
+              const kontrolHavuzu = tumIsGunleriHavuzu.length ? tumIsGunleriHavuzu : havuz;
+              const sonrakiUygunGun = kontrolHavuzu.filter(hg => hg > gun && !taslak.some(t => t.ders_tarihi === hg)).length;
+              const minGerekli = (sinif === "A" && dersNo <= 3) ? Math.min(kalanSonraki, Math.max(1, kontrolHavuzu.length - dersNo)) : kalanSonraki;
+              if (sonrakiUygunGun < minGerekli) continue;
             }
             const allOnDay = [...tumAktif, ...taslak].filter(d => d.ders_tarihi === gun);
             const dayOcc = allOnDay.length;
@@ -2646,6 +2657,10 @@
                 // Diğer tüm günlerde önce 2 kişiye tamamla (1->2), sonra sonraki boş saati aç (0->1); yer kalmazsa 3'e çık
                 if (ayniSaat.length === 1 && maxCap >= 2) score += 6000;
                 else if (ayniSaat.length === 2 && maxCap >= 3) score += 3000;
+              }
+              if (isDisParkurSaat(saat) && ayniSaat.length === 0 && dayOcc > 0) {
+                // Açık günde 16:00 doluysa 15:00'i öne al
+                score += 400;
               }
               score += bilmeyenCeza;
               // ~3 gün aralık dengesi (5+ günlük büyük boşlukları cezalandır)
@@ -5621,7 +5636,17 @@
       aktifAdayBarGuncelle();
       renderPlanlama($("planAday").value);
     };
-    window.planlamaOnizleCalistir = (tasimModu = "sor") => {
+    window.planlamaOnizleCalistir = (tasimModu = null) => {
+      if (tasimModu === "ek_gun" || tasimModu === "ucuncu_kisi") {
+        state.otoPlanTasimTercihi = tasimModu;
+        try { localStorage.setItem("moto_oto_tasim_tercih", tasimModu); } catch (_e) {}
+      } else if (!tasimModu || tasimModu === "sor") {
+        let kayitliTercih = state.otoPlanTasimTercihi || "";
+        if (!kayitliTercih) {
+          try { kayitliTercih = localStorage.getItem("moto_oto_tasim_tercih") || ""; } catch (_e) {}
+        }
+        tasimModu = kayitliTercih || "sor";
+      }
       const adayId = $("planAday").value;
       if (!adayId) return toast("Aday seçin.");
       const engel = adayPlanlamaEngeliBul(adayId);
@@ -5673,7 +5698,7 @@
       toast(`${dersNo}. ders için öncelikli (yarı dolu) gün ve saatler işaretlendi.`);
       openView("takvim");
     };
-    $("btnOnizle").onclick = () => planlamaOnizleCalistir("sor");
+    $("btnOnizle").onclick = () => planlamaOnizleCalistir(null);
     $("btnOnayla").onclick = async () => {
       if (!state.onizleme.length || !state.user || state.planKaydediliyor) return;
       state.planKaydediliyor = true;
