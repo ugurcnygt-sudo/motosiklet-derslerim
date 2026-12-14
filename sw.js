@@ -1,4 +1,4 @@
-const CACHE_NAME = "motosiklet-derslerim-v3";
+const CACHE_NAME = "motosiklet-derslerim-v4";
 const SHELL_ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
@@ -23,15 +23,22 @@ self.addEventListener("fetch", (event) => {
   const url = req.url || "";
   if (url.includes("supabase.co")) return;
   event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res && res.status === 200 && res.type === "basic") {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-        }
-        return res;
-      })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match("./index.html")))
+    caches.match(req).then((cached) => {
+      const networkFetch = fetch(req)
+        .then((res) => {
+          if (res && res.status === 200 && (res.type === "basic" || res.type === "cors")) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => cached || caches.match("./index.html"));
+      if (cached) {
+        event.waitUntil(networkFetch.catch(() => {}));
+        return cached;
+      }
+      return networkFetch;
+    })
   );
 });
 
