@@ -5462,15 +5462,19 @@
       }
       try {
         const reg = await navigator.serviceWorker.ready;
-        let sub = await reg.pushManager.getSubscription();
-        if (!sub) {
-          sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(vapidInp)
-          });
+        const existingSub = await reg.pushManager.getSubscription();
+        if (existingSub) {
+          try { await existingSub.unsubscribe(); } catch (_unsubErr) {}
         }
+        const sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidInp)
+        });
         const json = sub.toJSON();
         if (state.user && json?.endpoint && json?.keys?.p256dh && json?.keys?.auth) {
+          try {
+            await db.from("push_subscriptions").delete().eq("user_id", state.user.id).neq("endpoint", json.endpoint);
+          } catch (_delErr) {}
           const { error } = await db.from("push_subscriptions").upsert({
             user_id: state.user.id,
             endpoint: json.endpoint,
@@ -5481,7 +5485,7 @@
           }, { onConflict: "endpoint" });
           if (error) throw error;
           localStorage.setItem("moto_push_subscribed", "1");
-          toast("Kilitli ekran Web Push aboneliği kaydedildi!");
+          toast("Kilitli ekran Web Push aboneliği yenilendi ve kaydedildi!");
         } else {
           toast("Push aboneliği oluşturuldu (oturum açıksa veritabanına kaydedilir).");
         }
