@@ -1762,6 +1762,13 @@
         <div class="row" style="gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-primary btn-sm" onclick="pushAboneOl()">🔔 Bildirim İzni & Push Aç</button>
           <button type="button" class="btn btn-sm" onclick="testBildirimiGonder()">🧪 Test Bildirimi</button>
+          <button type="button" class="btn btn-sm" onclick="sunucuPushTestEt()">🔍 Sunucu Push Test</button>
+        </div>
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+          <div class="sub" style="margin-bottom:8px;color:#fcd34d;">
+            <b>Kesin Çözüm (İnternetsiz & Kapalıyken %100 Çalar):</b> Aşağıdaki buton tüm ders saatlerini iPhone'un kendi <b>Takvim</b> uygulamasına 30 dk kala + ders başı + bitime 4 dk kala alarmlarıyla tek dokunuşta ekler.
+          </div>
+          <button type="button" class="btn btn-amber btn-sm" style="width:100%;" onclick="takvimAlarmlariIndir()">📅 iPhone Takvime Alarmları Aktar (.ics)</button>
         </div>
       </div>
 
@@ -5443,6 +5450,93 @@
       bildirimiGoster("Motosiklet Derslerim", "Test bildirimi: Ders saati kuralları hazır.", "moto-test");
       toast("Test bildirimi tetiklendi.");
     };
+    window.sunucuPushTestEt = async () => {
+      try {
+        toast("Sunucu kontrol ediliyor...");
+        const res = await fetch("https://czcdjofdywwtswbhoqqm.supabase.co/functions/v1/ders-bildirim-push", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}"
+        });
+        const txt = await res.text();
+        toast("Sunucu yanıtı (" + res.status + "): " + txt.slice(0, 140), 6000);
+      } catch (e) {
+        toast("Sunucu erişim hatası: " + (e?.message || "Bağlantı yok"), 5000);
+      }
+    };
+    window.takvimAlarmlariIndir = async () => {
+      const bugun = bugunISO();
+      const gelecek = state.dersler
+        .filter(d => d.durum !== "İPTAL EDİLDİ" && d.ders_tarihi >= bugun)
+        .sort(dersSaatKarsilastir);
+      if (!gelecek.length) return toast("Aktarılacak gelecek ders bulunamadı.");
+      const gruplar = new Map();
+      const gunIlkSaat = new Map();
+      for (const d of gelecek) {
+        const saat = saatHHMM(d.baslangic_saati);
+        if (!gunIlkSaat.has(d.ders_tarihi) || saat < gunIlkSaat.get(d.ders_tarihi)) {
+          gunIlkSaat.set(d.ders_tarihi, saat);
+        }
+        const key = `${d.ders_tarihi}|${saat}`;
+        if (!gruplar.has(key)) gruplar.set(key, []);
+        gruplar.get(key).push(d);
+      }
+      const pad2 = (n) => String(n).padStart(2, "0");
+      const escIcs = (str) => String(str || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+      const lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Motosiklet Derslerim//TR",
+        "CALSCALE:GREGORIAN",
+        "X-WR-CALNAME:Motosiklet Derslerim",
+        "X-WR-TIMEZONE:Europe/Istanbul"
+      ];
+      for (const [key, list] of gruplar.entries()) {
+        const [tarih, saat] = key.split("|");
+        const [hh, mm] = saat.split(":").map(Number);
+        const dtStart = tarih.replace(/-/g, "") + "T" + pad2(hh) + pad2(mm) + "00";
+        const endH = hh + 1;
+        const dtEnd = tarih.replace(/-/g, "") + "T" + pad2(endH) + pad2(mm) + "00";
+        const adaySatirlari = list.map(d => {
+          const a = adayBul(d.aday_id);
+          const m = motorBul(d.motosiklet_id);
+          const sirali = state.dersler.filter(x => String(x.aday_id) === String(d.aday_id) && x.durum !== "İPTAL EDİLDİ").sort(dersSaatKarsilastir);
+          const sira = sirali.findIndex(x => String(x.id) === String(d.id)) + 1;
+          const hedef = Math.max(a ? Number(a.toplam_ders_hedefi) || 7 : 7, sirali.length);
+          let not = "";
+          if (sira === 1) not = " [İLK DERSİ]";
+          else if (sira >= Math.max(1, hedef - 1)) not = " [SON DERS - SINAVA HAZIRLA]";
+          return `${a ? a.ad_soyad : "Aday"} (${m ? m.plaka : "Motorsuz"} • ${sira}/${hedef})${not}`;
+        });
+        const ilkMi = gunIlkSaat.get(tarih) === saat;
+        const summary = `Motosiklet Dersi (${list.length} aday) ${saat}`;
+        const desc = adaySatirlari.join("\n");
+        lines.push("BEGIN:VEVENT");
+        lines.push(`UID:moto-${tarih}-${saat.replace(":", "")}@motosikletderslerim.app`);
+        lines.push(`DTSTART;TZID=Europe/Istanbul:${dtStart}`);
+        lines.push(`DTEND;TZID=Europe/Istanbul:${dtEnd}`);
+        lines.push(`SUMMARY:${escIcs(summary)}`);
+        lines.push(`DESCRIPTION:${escIcs(desc)}`);
+        if (ilkMi) {
+          lines.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:İlk derse 30 dakika kaldı", "TRIGGER:-PT30M", "END:VALARM");
+        }
+        lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escIcs(summary)} başlıyor`, "TRIGGER:PT0M", "END:VALARM");
+        lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escIcs(saat)} dersinin bitimine 4 dk kaldı`, "TRIGGER:+PT56M", "END:VALARM");
+        lines.push("END:VEVENT");
+      }
+      lines.push("END:VCALENDAR");
+      const icsText = lines.join("\r\n");
+      const blob = new Blob([icsText], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `motosiklet-ders-alarmlari-${bugun}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast(`${gruplar.size} ders saati iPhone Takvim dosyası olarak hazırlandı — açıp "Tümünü Ekle"ye basın.`, 5000);
+    };
     window.pushAboneOl = async () => {
       if (!("Notification" in window)) return toast("Bu cihazda bildirim API desteklenmiyor.");
       const perm = await Notification.requestPermission();
@@ -5982,9 +6076,13 @@
     $("btnSgEkle").onclick = async () => {
       if (!state.user) return;
       const h = sgOzetGuncelle();
+      const seciliCb = [...document.querySelectorAll('#sgAdaySecimList input[type="checkbox"]:checked')].map(el => el.value).filter(Boolean);
+      const fallbackAday = state.adaylar.find(a => adayDurumTuru(a) === "aktif") || state.adaylar[0];
+      const adayId = seciliCb[0] || (fallbackAday ? fallbackAday.id : null);
+      if (!adayId) return toast("Sınav görevi kaydetmek için en az 1 kayıtlı aday seçin.");
       const { data, error } = await safeDbWrite("sinav_gorevleri", "insert", {
-        kullanici_id: state.user.id, sinav_tarihi: $("sgTarih").value || bugunISO(),
-        aday_sayisi: h.adaySayi, mesai_baslangic: "07:00", mesai_bitis: h.bitis,
+        kullanici_id: state.user.id, aday_id: adayId, sinav_tarihi: $("sgTarih").value || bugunISO(),
+        aday_sayisi: seciliCb.length || h.adaySayi, mesai_baslangic: "07:00", mesai_bitis: h.bitis,
         saat_ucreti: h.ucretSaat, ucret: h.toplam
       });
       if (error) return toast("Kaydedilemedi: " + error.message);
