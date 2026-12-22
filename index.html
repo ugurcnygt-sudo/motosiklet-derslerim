@@ -1171,6 +1171,42 @@
     table.dark-table th, table.dark-table td { border: 1px solid var(--border); padding: 7px 8px; text-align: left; }
     table.dark-table th { background: var(--card-2); color: var(--amber-light); font-weight: 800; }
     #excelPreviewImg { max-width: 100%; border-radius: 12px; border: 1px solid var(--border); margin-top: 8px; display: block; }
+    body.theme-avcilar {
+      --bg: #160608;
+      --card: rgba(45, 10, 14, 0.88);
+      --border: rgba(239, 68, 68, 0.35);
+      --amber: #f97316;
+      background: radial-gradient(circle at 15% 0%, #4a0b12 0%, #1c0508 42%, #0e0204 100%) !important;
+    }
+    body.theme-avcilar .topbar,
+    body.theme-avcilar .bottom-nav {
+      background: linear-gradient(180deg, rgba(56, 8, 13, 0.96), rgba(28, 4, 7, 0.96)) !important;
+      border-color: rgba(239, 68, 68, 0.45) !important;
+      box-shadow: 0 0 22px rgba(239, 68, 68, 0.25) !important;
+    }
+    body.theme-avcilar .card,
+    body.theme-avcilar .kpi-card {
+      background: linear-gradient(160deg, rgba(64, 12, 18, 0.9), rgba(28, 6, 9, 0.92)) !important;
+      border-color: rgba(239, 68, 68, 0.38) !important;
+      box-shadow: 0 6px 22px rgba(220, 38, 38, 0.16) !important;
+    }
+    body.theme-avcilar .b-btn.active {
+      color: #fca5a5 !important;
+      filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.75));
+    }
+    body.theme-avcilar .btn-amber {
+      background: linear-gradient(135deg, #ef4444, #f97316) !important;
+      color: #fff !important;
+      border-color: rgba(254, 202, 202, 0.45) !important;
+      box-shadow: 0 4px 16px rgba(239, 68, 68, 0.45) !important;
+    }
+    body.theme-avcilar .brand-text .t2 { color: #ff6b6b !important; }
+    body.theme-avcilar #aktifSubePill {
+      background: linear-gradient(135deg, #dc2626, #ea580c) !important;
+      border-color: #fecaca !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 16px rgba(239, 68, 68, 0.7) !important;
+    }
   </style>
 </head>
 <body>
@@ -1206,7 +1242,7 @@
         </div>
       </div>
 
-      <button type="button" id="aktifSubePill" onclick="menuAc()" class="btn btn-sm" style="padding:4px 9px;font-size:11px;font-weight:800;border-radius:999px;margin-left:auto;margin-right:8px;white-space:nowrap;">📍 Beylikdüzü</button>
+      <button type="button" id="aktifSubePill" onclick="menuAc()" class="btn btn-sm" style="padding:6px 13px;font-size:13px;font-weight:900;letter-spacing:0.2px;border-radius:999px;margin-left:auto;margin-right:8px;white-space:nowrap;">📍 Beylikdüzü</button>
       <button type="button" class="icon-btn" id="btnBell" aria-label="Bildirimler">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         <span class="notif-badge hidden" id="notifBadge">0</span>
@@ -2760,10 +2796,15 @@
       const cur = state.aktifSube || aktifSubeGet();
       const pill = $("aktifSubePill");
       if (pill) {
-        pill.textContent = cur === "AVCILAR" ? "📍 Avcılar" : (cur === "TUMU" ? "🌐 Tümü" : "📍 Beylikdüzü");
-        pill.style.background = cur === "AVCILAR" ? "rgba(245,158,11,0.22)" : (cur === "TUMU" ? "rgba(59,130,246,0.22)" : "rgba(30,41,59,0.9)");
-        pill.style.borderColor = cur === "AVCILAR" ? "rgba(245,158,11,0.65)" : (cur === "TUMU" ? "rgba(96,165,250,0.65)" : "rgba(148,163,184,0.35)");
-        pill.style.color = cur === "AVCILAR" ? "#fde68a" : (cur === "TUMU" ? "#bfdbfe" : "#e2e8f0");
+        pill.textContent = cur === "AVCILAR" ? "🔥 Avcılar" : (cur === "TUMU" ? "🌐 Tümü" : "📍 Beylikdüzü");
+        pill.style.background = cur === "AVCILAR" ? "linear-gradient(135deg,#dc2626,#ea580c)" : (cur === "TUMU" ? "rgba(59,130,246,0.25)" : "rgba(30,41,59,0.92)");
+        pill.style.borderColor = cur === "AVCILAR" ? "#fecaca" : (cur === "TUMU" ? "rgba(96,165,250,0.65)" : "rgba(148,163,184,0.4)");
+        pill.style.color = cur === "AVCILAR" ? "#ffffff" : (cur === "TUMU" ? "#bfdbfe" : "#f1f5f9");
+      }
+      if (document.body && document.body.classList) {
+        document.body.classList.toggle("theme-avcilar", cur === "AVCILAR");
+      }
+      if (false) {
       }
       const bB = $("menuSubeBeylikduzu"), bA = $("menuSubeAvcilar"), bT = $("menuSubeTumu");
       if (bB) bB.classList.toggle("btn-amber", cur === "BEYLIKDUZU");
@@ -2846,15 +2887,7 @@
       `;
       modalAc("genelModal");
     };
-    function subeBarHtml() {
-      const cur = state.aktifSube || aktifSubeGet();
-      return `<div class="row" style="gap:6px;margin-bottom:10px;align-items:center;flex-wrap:wrap;">
-        <button type="button" class="btn btn-sm ${cur === "BEYLIKDUZU" ? "btn-amber" : ""}" onclick="aktifSubeSet('BEYLIKDUZU')">📍 Beylikdüzü</button>
-        <button type="button" class="btn btn-sm ${cur === "AVCILAR" ? "btn-amber" : ""}" onclick="aktifSubeSet('AVCILAR')">📍 Avcılar</button>
-        <button type="button" class="btn btn-sm ${cur === "TUMU" ? "btn-amber" : ""}" onclick="aktifSubeSet('TUMU')">🌐 Tümü</button>
-        ${cur === "AVCILAR" ? `<button type="button" class="btn btn-sm" onclick="avcilarSaatAyarModalAc()">⚙️ Saatler</button>` : ""}
-      </div>`;
-    }
+    function subeBarHtml() { return ""; }
     // Ders bitiminden sonra 2 saat boşluk => başlangıçlar arası |saatA - saatB| < 3 YASAK!
     function subeYolCakismasiVarMi(tarih, saat, hedefSube, haricDersId = "") {
       if (!tarih || !saat || !hedefSube || hedefSube === "TUMU") return null;
@@ -3302,6 +3335,7 @@
     // 15:00 and 16:00 are Dış Parkur; normal hours are 17:00-20:00 (or 11:00-20:00 exc 15:00/16:00 in holiday mode)
     const DIS_PARKUR_SAATLER = ["16:00", "15:00"];
     function disParkurDersUygunMu(aday, dersNo) {
+      if (Number(dersNo) <= 1) return false; // 1. derse otomatik olarak ASLA Dış Parkur (15:00/16:00) yazılmaz (yalnızca manuel serbest)
       const sinif = (aday?.id && state?.kursKayitlari?.some(k => String(k.aday_id) === String(aday.id))) ? adaySinifKodu(aday.id) : (aday?.sinif || aday?.ehliyet_sinifi || "A2");
       if (sinif === "A") {
         if (bilmeyenMi(aday)) return dersNo >= 5;
