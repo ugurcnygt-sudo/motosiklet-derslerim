@@ -2797,6 +2797,13 @@
       if (s === "TUMU") return true;
       return adaySubeKodu(aday) === s;
     }
+    function dersSubeGosterilirMi(ders, hedefSube = "") {
+      const s = hedefSube || state.aktifSube || aktifSubeGet();
+      if (s === "TUMU") return true;
+      const a = adayBul(ders?.aday_id);
+      if (!a) return false;
+      return adaySubeKodu(a) === s;
+    }
     window.adaySubeDegistir = async (adayId, yeniSube) => {
       const a = adayBul(adayId);
       if (!a) return;
@@ -2866,7 +2873,7 @@
             dSube,
             saat: String(d.baslangic_saati || "").slice(0, 5),
             adayAd: da?.ad_soyad || "Aday",
-            mesaj: `Şube yol çakışması: ${subeEtiketi(dSube)}'nde ${String(d.baslangic_saati || "").slice(0, 5)} dersi var. Ders bitiminden sonra 2 saat boşluk bırakmalısınız.`,
+            mesaj: `${subeEtiketi(dSube)} şubesinde ${String(d.baslangic_saati || "").slice(0, 5)} saatinde ders var, bu saate yazılamaz! (Ders bitiminden sonra 2 saat yol payı gerekli.)`,
           };
         }
       }
@@ -4186,12 +4193,12 @@
     function ayKazancHesapla(ym) {
       const saatUcret = Number(state.ayarlar.normal_ders_ucreti) || 380;
       const payOran = (Number(state.ayarlar.ozel_ders_egitmen_payi) || 30) / 100;
-      const ayDersleri = state.dersler.filter(d => String(d.ders_tarihi || "").startsWith(ym) && d.durum !== "İPTAL EDİLDİ");
+      const ayDersleri = state.dersler.filter(d => String(d.ders_tarihi || "").startsWith(ym) && d.durum !== "İPTAL EDİLDİ" && dersSubeGosterilirMi(d));
       // Normal working hours: unique date+hour slots where normal lesson existed (absent candidate does NOT deduct hour)
       const saatSet = new Set(ayDersleri.map(d => `${d.ders_tarihi}_${String(d.baslangic_saati || "").slice(0, 5)}`));
       const normalSaat = saatSet.size;
 
-      const aySinav = state.sinavGorevleri.filter(g => String(g.sinav_tarihi || "").startsWith(ym));
+      const aySinav = state.sinavGorevleri.filter(g => String(g.sinav_tarihi || "").startsWith(ym) && adaySubeGosterilirMi(adayBul(g.aday_id)));
       const sinavSaat = aySinav.reduce((acc, g) => {
         const bas = parseInt(String(g.mesai_baslangic || "07:00").split(":")[0], 10) || 7;
         const bitParts = String(g.mesai_bitis || "16:30").split(":").map(Number);
@@ -4277,7 +4284,7 @@
       $("homeDateLabel").textContent = uzunTarihTr(bugun);
       $("heroSignature").textContent = state.ayarlar.egitmen_adi || "Uğurcan YİĞİT";
 
-      const bugunAktif = state.dersler.filter(d => d.ders_tarihi === bugun && d.durum !== "İPTAL EDİLDİ").sort(dersSaatKarsilastir);
+      const bugunAktif = state.dersler.filter(d => d.ders_tarihi === bugun && d.durum !== "İPTAL EDİLDİ" && dersSubeGosterilirMi(d)).sort(dersSaatKarsilastir);
       const saatGruplari = new Map();
       bugunAktif.forEach(d => {
         const s = String(d.baslangic_saati || "16:00").slice(0, 5);
@@ -4301,7 +4308,7 @@
         }
       });
 
-      const aktifAdaySayisi = state.adaylar.filter(a => adayDurumTuru(a) === "aktif").length;
+      const aktifAdaySayisi = state.adaylar.filter(a => adayDurumTuru(a) === "aktif" && adaySubeGosterilirMi(a)).length;
       $("kpiBugunSaat").textContent = String(toplamSaat);
       $("kpiBugunAday").textContent = `${toplamSaat} saat · ${benzersizBugunAday} aday`;
       $("kpiToplamAday").textContent = String(aktifAdaySayisi);
@@ -4311,7 +4318,7 @@
       $("kpiBekleyenAday").textContent = `${bekleyenAdaySet.size} aday`;
 
       const sinavHaftasiUyari = state.adaylar.filter(a => {
-        if (adayDurumTuru(a) !== "aktif" || adayKaldiMi(a)) return false;
+        if (adayDurumTuru(a) !== "aktif" || adayKaldiMi(a) || !adaySubeGosterilirMi(a)) return false;
         const st = adaySinavTarihi(a);
         if (!st) return false;
         const fark = gunFarki(bugun, st);
@@ -4762,8 +4769,8 @@
       }, "image/png");
     };
     window.gunlukProgramExcelIndir = (tarih) => {
-      const gunDers = state.dersler.filter(d => d.ders_tarihi === tarih && d.durum !== "İPTAL EDİLDİ").sort(dersSaatKarsilastir);
-      if (!gunDers.length) return toast("Bu gün için planlanmış ders bulunmuyor.");
+      const gunDers = state.dersler.filter(d => d.ders_tarihi === tarih && d.durum !== "İPTAL EDİLDİ" && dersSubeGosterilirMi(d)).sort(dersSaatKarsilastir);
+      if (!gunDers.length) return toast("Bu gün için bu şubede planlanmış ders bulunmuyor.");
       const blob = generateXlsxBlob(`${uzunTarihTr(tarih)} Ders Programı`, gunDers);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -4773,8 +4780,8 @@
     };
     window.dersDetayRaporOlustur = () => {
       const tarih = state.seciliDetayTarih || state.seciliTakvimTarihi || bugunISO();
-      const gunDers = state.dersler.filter(d => d.ders_tarihi === tarih && d.durum !== "İPTAL EDİLDİ").sort(dersSaatKarsilastir);
-      if (!gunDers.length) return toast("Bu gün için planlanmış ders bulunmuyor.");
+      const gunDers = state.dersler.filter(d => d.ders_tarihi === tarih && d.durum !== "İPTAL EDİLDİ" && dersSubeGosterilirMi(d)).sort(dersSaatKarsilastir);
+      if (!gunDers.length) return toast("Bu gün için bu şubede planlanmış ders bulunmuyor.");
       const satirHtml = gunDers.map(d => {
         const a = adayBul(d.aday_id);
         const mb = adayDersMotorBilgisi(d);
@@ -4801,7 +4808,7 @@
       $("btnPerGun").classList.toggle("btn-active", state.periyot === "gun");
 
       const bugun = bugunISO();
-      const gunDers = state.dersler.filter(d => d.ders_tarihi === secili && d.durum !== "İPTAL EDİLDİ").sort(dersSaatKarsilastir);
+      const gunDers = state.dersler.filter(d => d.ders_tarihi === secili && d.durum !== "İPTAL EDİLDİ" && dersSubeGosterilirMi(d)).sort(dersSaatKarsilastir);
       const tatilBilgi = resmiTatilBul(secili);
       $("takOzet").textContent = `${uzunTarihTr(secili)} • ${gunDers.length} ders planlı${tatilBilgi ? ` • 🇹🇷 ${tatilBilgi.ad} (${tatilBilgi.tur})` : ""}`;
 
@@ -4854,7 +4861,7 @@
         const cells = Array.from({ length: daysInMonth }, (_, i) => {
           const dNum = i + 1;
           const iso = `${p.y}-${String(p.m).padStart(2, "0")}-${String(dNum).padStart(2, "0")}`;
-          const cnt = state.dersler.filter(d => d.ders_tarihi === iso && d.durum !== "İPTAL EDİLDİ").length;
+          const cnt = state.dersler.filter(d => d.ders_tarihi === iso && d.durum !== "İPTAL EDİLDİ" && dersSubeGosterilirMi(d)).length;
           const gunBilgi = aktifEkleAday
             ? adayGunMusaitlik(iso)
             : { prio: (cnt > 0 && cnt < (otoNormalSaatler().length * MAKS_OTO_SAAT_ADAY) && !haftaSonuMu(iso) && iso >= bugun), bosStandart: 0 };
@@ -4917,7 +4924,7 @@
         const pzt = gunEkle(secili, -offset);
         wrap.innerHTML = `<div class="cal-grid">${Array.from({ length: 7 }, (_, i) => {
           const iso = gunEkle(pzt, i);
-          const cnt = state.dersler.filter(d => d.ders_tarihi === iso && d.durum !== "İPTAL EDİLDİ").length;
+          const cnt = state.dersler.filter(d => d.ders_tarihi === iso && d.durum !== "İPTAL EDİLDİ" && dersSubeGosterilirMi(d)).length;
           return `<button type="button" class="cal-day ${iso === bugun ? "today" : ""} ${iso === secili ? "selected" : ""} ${haftaSonuMu(iso) ? "weekend" : ""}" onclick="takvimGunSec('${iso}')"><span>${gunKisaAdi(iso)}</span><span>${iso.slice(8, 10)}</span>${cnt ? `<span class="cal-dot">${cnt}d</span>` : ""}</button>`;
         }).join("")}</div>`;
       } else {
@@ -8174,7 +8181,8 @@
           ${grp.map(x => `<label style="display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:12px;"><input type="checkbox" class="sgAdayChk" value="${x.aday.id}" checked style="width:auto;" /><span><b>${escHtml(x.aday.ad_soyad)}</b> (${escHtml(adaySinifKodu(x.aday.id))}) • <span style="color:#86efac;">${x.dersSay} ders</span> • Son: ${isoToTr(x.sonDers).slice(0,5)}</span></label>`).join("")}
         </div>`).join("") : `<div class="sub" style="padding:6px;">${isoToTr(seciliTarih)} tarihinde dersleri bitmiş uygun sınav adayı bulunamadı.<br/>Sınavdan sonra dersi olan adaylar bu listeye otomatik eklenmez.</div>`;
       sgOzetGuncelle();
-      $("sgListe").innerHTML = state.sinavGorevleri.length ? state.sinavGorevleri.map(g => `
+      const _subeSinavList = state.sinavGorevleri.filter(g => adaySubeGosterilirMi(adayBul(g.aday_id)));
+      $("sgListe").innerHTML = _subeSinavList.length ? _subeSinavList.map(g => `
         <div class="participant-row">
           <div class="row" style="justify-content:space-between;">
             <div><b>${isoToTr(g.sinav_tarihi)}</b> • ${g.aday_sayisi} Aday • ${g.mesai_baslangic || g.baslangic_saati || "07:00"}–${g.mesai_bitis || g.bitis_saati || "16:30"}<div class="sub">${fmtTL(g.ucret)}</div></div>
