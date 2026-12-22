@@ -3846,8 +3846,12 @@
         return (dersNoVal === 1 || dersNoVal === 2 || dersNoVal === 4) ? MAKS_OTO_SAAT_ADAY : MAKS_MANUEL_SAAT_ADAY;
       };
       const degistirModu = Boolean(state.takvimDegistirDersId);
+      const aktifEhMeta = aktifEkleAday ? mevcutEhliyetBilgisi(aktifEkleAday.notlar) : { gunler: [], saatler: [] };
+      const aktifUygunGunSet = new Set((aktifEhMeta.gunler || []).filter(g => g !== "Cumartesi" && g !== "Pazar"));
+      const aktifUygunSaatSet = new Set(aktifEhMeta.saatler || []);
       const adayGunMusaitlik = (iso) => {
         if (!aktifEkleAday || haftaSonuMu(iso) || iso < bugun) return { prio: false, bosStandart: 0, doluOncelik: false };
+        if (aktifUygunGunSet.size && !aktifUygunGunSet.has(gunAdi(iso))) return { prio: false, bosStandart: 0, doluOncelik: false };
         const sinifA = adaySinifKodu(aktifEkleAday.id);
         const sabitMA = adaySabitMotorBul(aktifEkleAday.id);
         const mevSay = state.dersler.filter(d => String(d.aday_id) === String(aktifEkleAday.id) && d.durum !== "İPTAL EDİLDİ").length;
@@ -3857,13 +3861,14 @@
           ? (state.dersler.find(d => String(d.aday_id) === String(aktifEkleAday.id) && d.asama === "A2" && d.durum !== "İPTAL EDİLDİ")?.motosiklet_id || null)
           : (sabitMA?.id || null);
         const gDers = state.dersler.filter(d => d.ders_tarihi === iso && d.durum !== "İPTAL EDİLDİ");
-        if (!gDers.length && !degistirModu) return { prio: false, bosStandart: 0, doluOncelik: false };
-        const bIlk1 = bilmeyenMi(aktifEkleAday) && dNo === 1;
+        const saatKontrolList = [...new Set([...otoNormalSaatler(), ...DIS_PARKUR_SAATLER])].sort();
         let bosStandart = 0;
-        for (const s of otoNormalSaatler()) {
+        for (const s of saatKontrolList) {
+          if (aktifUygunSaatSet.size && !aktifUygunSaatSet.has(s)) continue;
+          if (isDisParkurSaat(s) && !disParkurDersUygunMu(aktifEkleAday, dNo)) continue;
           const ayniS = gDers.filter(d => String(d.baslangic_saati).slice(0, 5) === s);
           if (ayniS.some(d => String(d.aday_id) === String(aktifEkleAday.id) && String(d.id) !== String(state.takvimDegistirDersId || ""))) continue;
-          if (bIlk1 && ayniS.some(d => { const da = adayBul(d.aday_id); return da && bilmeyenMi(da) && adayDersSirasiBul(d) <= 2; })) continue;
+          if (bilmeyenIlk2CakismaVarMi(aktifEkleAday, iso, s, [], state.takvimDegistirDersId || null)) continue;
           if (ayniS.length < MAKS_OTO_SAAT_ADAY && uygunMotorSec(bSinif, iso, s, tMotorId, [])) {
             bosStandart++;
           }
@@ -3896,16 +3901,33 @@
             gunBilgi.prio ? "cal-priority" : "",
             iso < bugun ? "past-day" : ""
           ].filter(Boolean).join(" ");
-          return `<button type="button" class="cal-day ${cls}" onclick="takvimGunSec('${iso}')"><span>${dNum}</span>${cnt ? `<span class="cal-dot">${cnt}d</span>` : ""}</button>`;
+          const _badgeHtml = aktifEkleAday ? (gunBilgi.bosStandart > 0 ? `<span class="cal-dot" style="color:#86efac;font-weight:800;">${gunBilgi.bosStandart} müs.</span>` : (cnt ? `<span class="cal-dot">${cnt}d</span>` : "")) : (cnt ? `<span class="cal-dot">${cnt}d</span>` : "");
+          return `<button type="button" class="cal-day ${cls}" onclick="takvimGunSec('${iso}')"><span>${dNum}</span>${_badgeHtml}</button>`;
         }).join("");
         if (oncelikliGunler.length) {
           oncelikliGunler.sort((a, b) => (b.dolu ? 1 : 0) - (a.dolu ? 1 : 0) || a.iso.localeCompare(b.iso));
         }
-        const prioBarHtml = (aktifEkleAday && oncelikliGunler.length)
-          ? `<div style="font-size:11.5px;font-weight:800;color:#86efac;margin-bottom:2px;">★ ${degistirModu ? "Müsait & Öncelikli Günler" : "Öncelikli Günler"} (${escHtml(aktifEkleAday.ad_soyad)}):</div>
-             <div class="tak-prio-days-bar">
-               ${oncelikliGunler.slice(0, 10).map(g => `<button type="button" class="tak-prio-day-chip ${g.iso === secili ? "active" : ""}" onclick="takvimGunSec('${g.iso}')">${g.dolu ? "★ " : ""}${isoToTr(g.iso).slice(0, 5)} ${gunAdi(g.iso).slice(0, 3)} (${g.bos} saat)</button>`).join("")}
+        const _tGunChips = aktifEkleAday
+          ? ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma"].map(gn => `<button type="button" class="day-chip ${aktifUygunGunSet.has(gn) ? "on" : ""}" style="padding:4px 8px;font-size:11px;" onclick="toggleTakvimAdayGun('${aktifEkleAday.id}','${gn}')">${gn.slice(0, 3)}</button>`).join("")
+          : "";
+        const _tSaatChips = aktifEkleAday
+          ? ["15:00", "16:00", "17:00", "18:00", "19:00", "20:00"].map(sa => `<button type="button" class="day-chip ${aktifUygunSaatSet.has(sa) ? "on" : ""}" style="padding:4px 8px;font-size:11px;" onclick="toggleTakvimAdaySaat('${aktifEkleAday.id}','${sa}')">${sa}</button>`).join("")
+          : "";
+        const _filtreBar = aktifEkleAday
+          ? `<div style="margin-bottom:8px;padding:8px;border:1px solid rgba(96,165,250,0.3);border-radius:10px;background:rgba(15,23,42,0.55);">
+               <div style="font-size:11px;font-weight:700;color:#93c5fd;margin-bottom:5px;">Gün Filtresi (boşsa tümü):</div>
+               <div class="days-wrap" style="margin-bottom:6px;">${_tGunChips}</div>
+               <div style="font-size:11px;font-weight:700;color:#93c5fd;margin-bottom:5px;">Saat Filtresi (boşsa tümü):</div>
+               <div class="days-wrap">${_tSaatChips}</div>
              </div>`
+          : "";
+        const prioBarHtml = aktifEkleAday
+          ? `${_filtreBar}${oncelikliGunler.length
+              ? `<div style="font-size:11.5px;font-weight:800;color:#86efac;margin-bottom:2px;">★ ${degistirModu ? "Müsait & Öncelikli Günler" : "Uygun & Müsait Günler"} (${escHtml(aktifEkleAday.ad_soyad)}):</div>
+                 <div class="tak-prio-days-bar">
+                   ${oncelikliGunler.slice(0, 12).map(g => `<button type="button" class="tak-prio-day-chip ${g.iso === secili ? "active" : ""}" onclick="takvimGunSec('${g.iso}')">${g.dolu ? "★ " : ""}${isoToTr(g.iso).slice(0, 5)} ${gunAdi(g.iso).slice(0, 3)} (${g.bos} müs.)</button>`).join("")}
+                 </div>`
+              : `<div class="sub" style="color:#fca5a5;margin-bottom:6px;">Seçili gün/saat filtresine göre bu ay uygun müsaitlik yok.</div>`}`
           : "";
         wrap.innerHTML = `${prioBarHtml}<div class="cal-grid">${heads}${blanks}${cells}</div>`;
       } else if (state.periyot === "hafta") {
@@ -5093,6 +5115,29 @@
     }
     window.toggleASaat = (sa) => { state.aSaatler = state.aSaatler.includes(sa) ? state.aSaatler.filter(x => x !== sa) : [...state.aSaatler, sa]; renderSaatChips("aSaatPills", state.aSaatler, "toggleASaat"); };
     window.togglePSaat = (sa) => { state.pSaatler = state.pSaatler.includes(sa) ? state.pSaatler.filter(x => x !== sa) : [...state.pSaatler, sa]; renderSaatChips("pSaatPills", state.pSaatler, "togglePSaat"); profilOtomatikKaydetPlanla(0); };
+    window.toggleTakvimAdayGun = async (adayId, g) => {
+      const a = adayBul(adayId);
+      if (!a) return;
+      const eh = mevcutEhliyetBilgisi(a.notlar);
+      const yeniGunler = eh.gunler.includes(g) ? eh.gunler.filter(x => x !== g) : [...eh.gunler, g];
+      const yeniNot = notBirlestir(eh.sinif, eh.eGecti ? "GECTI" : "GECMEDI", eh.temizNot, eh.fotoUrl, yeniGunler, eh.pasif, adayKayitTarihi(a), adaySinavTarihi(a), eh.beklet, eh.adayNo || "", eh.sinavSonuc || "", eh.saatler || []);
+      a.notlar = yeniNot;
+      if (String(state.seciliAdayId) === String(a.id)) state.pGunler = yeniGunler;
+      renderTakvim();
+      await safeDbWrite("adaylar", "update", { notlar: yeniNot }, "id", a.id);
+    };
+    window.toggleTakvimAdaySaat = async (adayId, sa) => {
+      const a = adayBul(adayId);
+      if (!a) return;
+      const eh = mevcutEhliyetBilgisi(a.notlar);
+      const mevcutS = eh.saatler || [];
+      const yeniSaatler = mevcutS.includes(sa) ? mevcutS.filter(x => x !== sa) : [...mevcutS, sa];
+      const yeniNot = notBirlestir(eh.sinif, eh.eGecti ? "GECTI" : "GECMEDI", eh.temizNot, eh.fotoUrl, eh.gunler, eh.pasif, adayKayitTarihi(a), adaySinavTarihi(a), eh.beklet, eh.adayNo || "", eh.sinavSonuc || "", yeniSaatler);
+      a.notlar = yeniNot;
+      if (String(state.seciliAdayId) === String(a.id)) state.pSaatler = yeniSaatler;
+      renderTakvim();
+      await safeDbWrite("adaylar", "update", { notlar: yeniNot }, "id", a.id);
+    };
 
     async function yeniAdayKaydet(otoPlan, bekletModu = false) {
       if (!state.user) return toast("Önce giriş yapın.");
