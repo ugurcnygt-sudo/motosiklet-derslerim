@@ -1406,7 +1406,7 @@
         </div>
         <div class="row" style="margin-bottom:10px;">
           <button type="button" class="btn btn-amber btn-sm" id="btnXlsxIndir">📥 Gerçek Excel (.xlsx) İndir</button>
-          <button type="button" class="btn btn-green btn-sm" id="btnXlsxWpPaylas">📤 Excel'i Paylaş / WP</button>
+          <button type="button" class="btn btn-green btn-sm" id="btnXlsxWpPaylas">📤 Kursa Gönder (PNG)</button>
           <button type="button" class="btn btn-sm" id="btnPngIndir">🖼️ PNG İndir</button>
         </div>
         <div id="xlsxShareNote" class="sub"></div>
@@ -1451,6 +1451,11 @@
           </div>
           <div class="row" style="margin-bottom:10px;">
             <button type="button" class="btn btn-sm" id="fltAktif" onclick="adayFiltreDegistir('aktif')">Aktif</button>
+            <button type="button" class="btn btn-sm" id="fltKalanlar" onclick="adayFiltreDegistir('kalanlar')">Kalanlar</button>
+            <button type="button" class="btn btn-sm" id="fltGecenler" onclick="adayFiltreDegistir('gecenler')">Geçenler</button>
+            <button type="button" class="btn btn-sm" id="fltIlkders" onclick="adayFiltreDegistir('ilkders')">İlk Ders</button>
+            <button type="button" class="btn btn-sm" id="fltEksikli" onclick="adayFiltreDegistir('eksikli')">Eksikli</button>
+            <button type="button" class="btn btn-sm" id="fltSinavyakin" onclick="adayFiltreDegistir('sinavyakin')">Sınava Yakın</button>
             <button type="button" class="btn btn-sm" id="fltPasif" onclick="adayFiltreDegistir('pasif')">Pasif</button>
             <button type="button" class="btn btn-sm" id="fltGecmis" onclick="adayFiltreDegistir('gecmis')">Geçmiş</button>
             <button type="button" class="btn btn-sm" id="fltSinav" onclick="adayFiltreDegistir('sinav')">Sınav Bekleyen</button>
@@ -1503,6 +1508,7 @@
           <div class="row" style="margin-top:12px;">
             <button type="button" class="btn btn-amber" id="btnAdayKaydet" style="flex:1;">Kaydet & Oto Plan Önizle</button>
             <button type="button" class="btn btn-green" id="btnAdayManuelKaydet" style="flex:1;">Kaydet & Manuel Planla</button>
+            <button type="button" class="btn btn-blue" id="btnAdayKaydetSonraki">Kaydet + Sonraki</button>
             <button type="button" class="btn" id="btnAdaySadeceKaydet">Sadece Kaydet</button>
           </div>
         </div>
@@ -1528,13 +1534,22 @@
           <div class="card-head">
             <span class="card-title">Ders Geçmişi & Planlanan Dersler</span>
             <div class="row">
-              <button type="button" class="btn btn-sm btn-green" onclick="adayTakvimdenDersEkle(state.seciliAdayId)">+ Ders Ekle</button>
+              <button type="button" class="btn btn-sm btn-green" onclick="adayTakvimdenDersEkle(state.seciliAdayId)">+1 Ek Ders</button>
               <button type="button" class="btn btn-sm" id="btnProfilBeklet" onclick="adayBekletToggleAktif()">⏸️ Beklet</button>
               <button type="button" class="btn btn-sm btn-amber" onclick="sinavSonucModalAc(state.seciliAdayId)">🏆 Sınav Sonucu</button>
               <button type="button" class="btn btn-sm btn-amber" onclick="planlamaAdayAc(state.seciliAdayId)">⚡ Oto Planla</button>
             </div>
           </div>
           <div id="pDersGecmisiListe"></div>
+        </div>
+
+        <div class="card" id="pBeceriKarti">
+          <div class="card-head">
+            <span class="card-title">Beceri Takibi (Başarısız ↔ Başarılı)</span>
+            <span id="pSinavaHazirRozet"></span>
+          </div>
+          <div class="sub" style="margin-bottom:8px;">İsteğe bağlıdır; her derste işaretleyebilirsiniz, unutsanız da hata vermez.</div>
+          <div id="pBeceriIcerik"></div>
         </div>
 
         <div class="card">
@@ -1562,9 +1577,15 @@
             <label>Uygun Saatler (Seçmezsen tüm saatler)</label>
             <div class="days-wrap" id="pSaatPills"></div>
           </div>
+          <div style="margin-top:10px;">
+            <label>Birlikte Planla (Arkadaş / Grup — isteğe bağlı)</label>
+            <select id="pGrupPartner" onchange="adayGrupBaglaKaydet(state.seciliAdayId, this.value)"></select>
+          </div>
           <div class="row" style="margin-top:12px;">
+            <button type="button" class="btn btn-sm btn-amber hidden" id="btnProfilOgrendi" onclick="adayOgrendiToggle(state.seciliAdayId)">✓ İlk Derste Öğrendi</button>
             <button type="button" class="btn btn-sm btn-blue" onclick="adayProgramOnayla()">✓ Aday Programını Onayladı</button>
             <button type="button" class="btn btn-sm btn-green" onclick="sinavGectiIsaretle(state.seciliAdayId)">🎉 Sınavı Kazandı (WP)</button>
+            <button type="button" class="btn btn-sm btn-red" onclick="adayKaldiIsaretle(state.seciliAdayId)">↩ Kaldı (Kalanlara Al)</button>
             <button type="button" class="btn btn-sm" onclick="adayDurumDegistir('Pasif')">Pasife Al</button>
             <button type="button" class="btn btn-sm" onclick="adayDurumDegistir('Gecmis')">Geçmişe Taşı</button>
             <button type="button" class="btn btn-sm" onclick="adayDurumDegistir('Aktif')">Aktife Al</button>
@@ -1729,6 +1750,31 @@
               <span>Tatil ve Resmî Tatil Modu (11:00 – 21:00 Saat Aralığı)</span>
             </label>
           </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Görünüm, Bildirim & Yedekleme</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="ayV26SabahOzet" style="width:auto;" onchange="v26AyarSet({ sabahOzet: this.checked });toast('Ayar kaydedildi.');" />
+            <span>Sabah tek bildirimlik gün özeti</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="ayV26SesliOkuma" style="width:auto;" onchange="v26AyarSet({ sesliOkuma: this.checked });toast('Ayar kaydedildi.');" />
+            <span>Tek dokunuş sesli sıradaki ders okuması</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="ayV26SonAyar" style="width:auto;" onchange="v26AyarSet({ sonAyarHatirla: this.checked });toast('Ayar kaydedildi.');" />
+            <span>Aday eklerken son seçimleri hatırla</span>
+          </label>
+        </div>
+        <div class="row" style="margin-top:12px;">
+          <button type="button" class="btn btn-sm btn-blue" style="flex:1;" onclick="tamYedekIndir()">💾 Tam Yedek İndir</button>
+          <button type="button" class="btn btn-sm" style="flex:1;" onclick="tamYedekYukleAc()">📂 Yedek Geri Yükle</button>
+          <button type="button" class="btn btn-sm btn-amber" style="flex:1;" onclick="sinavGunuModalAc()">🏁 Sınav Günü</button>
         </div>
       </div>
 
@@ -2304,6 +2350,14 @@
       const adayNo = noMatch ? noMatch[1].trim() : "";
       const ssMatch = txt.match(/\[SINAV_SONUC:([^\]]+)\]/i);
       const sinavSonuc = ssMatch ? ssMatch[1].trim() : "";
+      const ogrendi = /\[OGRENDI:1\]/i.test(txt);
+      const kaldi = /\[KALDI:1\]/i.test(txt);
+      const grpMatch = txt.match(/\[GRUP:([^\]]+)\]/i);
+      const grupId = grpMatch ? grpMatch[1].trim() : "";
+      const bfMatch = txt.match(/\[BEC_FAIL:([^\]]+)\]/i);
+      const becFail = bfMatch ? bfMatch[1].split(",").map(x => x.trim()).filter(Boolean) : [];
+      const boMatch = txt.match(/\[BEC_OK:([^\]]+)\]/i);
+      const becOk = boMatch ? boMatch[1].split(",").map(x => x.trim()).filter(Boolean) : [];
       const temizNot = txt
         .replace(/\[EHLİYET:[^\]]+\]/gi, "")
         .replace(/\[ESINAV:[^\]]+\]/gi, "")
@@ -2316,14 +2370,27 @@
         .replace(/\[BEKLET:[^\]]+\]/gi, "")
         .replace(/\[ADAY_NO:[^\]]+\]/gi, "")
         .replace(/\[SINAV_SONUC:[^\]]+\]/gi, "")
+        .replace(/\[OGRENDI:[^\]]+\]/gi, "")
+        .replace(/\[KALDI:[^\]]+\]/gi, "")
+        .replace(/\[GRUP:[^\]]+\]/gi, "")
+        .replace(/\[BEC_FAIL:[^\]]+\]/gi, "")
+        .replace(/\[BEC_OK:[^\]]+\]/gi, "")
         .trim();
-      return { sinif, eGecti, muafESinav: sinif !== "YOK" && sinif !== "", gunler, saatler, fotoUrl, kayitTarihi, sinavTarihi, pasif, beklet, adayNo, sinavSonuc, temizNot };
+      return { sinif, eGecti, muafESinav: sinif !== "YOK" && sinif !== "", gunler, saatler, fotoUrl, kayitTarihi, sinavTarihi, pasif, beklet, adayNo, sinavSonuc, ogrendi, kaldi, grupId, becFail, becOk, temizNot };
     }
-    function notBirlestir(eh, eSinav, notTxt, fotoUrl = "", gunler = [], pasif = false, kayitTarihi = "", sinavTarihi = "", beklet = false, adayNo = "", sinavSonuc = "", saatler = []) {
-      const clean = String(notTxt || "")
+    function notBirlestir(eh, eSinav, notTxt, fotoUrl = "", gunler = [], pasif = false, kayitTarihi = "", sinavTarihi = "", beklet = false, adayNo = "", sinavSonuc = "", saatler = [], extraV26 = null) {
+      const _origTxt = String(notTxt || "");
+      const _keepTag = (tag) => { const m = _origTxt.match(new RegExp(`\\[${tag}:([^\\]]+)\\]`, "i")); return m ? m[1].trim() : ""; };
+      const _og = extraV26 && "ogrendi" in extraV26 ? Boolean(extraV26.ogrendi) : (_keepTag("OGRENDI") === "1");
+      const _ka = extraV26 && "kaldi" in extraV26 ? Boolean(extraV26.kaldi) : (_keepTag("KALDI") === "1");
+      const _gr = extraV26 && "grupId" in extraV26 ? String(extraV26.grupId || "").trim() : _keepTag("GRUP");
+      const _bf = extraV26 && "becFail" in extraV26 ? (extraV26.becFail || []) : (_keepTag("BEC_FAIL") ? _keepTag("BEC_FAIL").split(",").map(x => x.trim()).filter(Boolean) : []);
+      const _bo = extraV26 && "becOk" in extraV26 ? (extraV26.becOk || []) : (_keepTag("BEC_OK") ? _keepTag("BEC_OK").split(",").map(x => x.trim()).filter(Boolean) : []);
+      const clean = _origTxt
         .replace(/\[EHLİYET:[^\]]+\]/gi, "")
         .replace(/\[ESINAV:[^\]]+\]/gi, "")
         .replace(/\[GUNLER:[^\]]+\]/gi, "")
+        .replace(/\[SAATLER:[^\]]+\]/gi, "")
         .replace(/\[FOTO_URL:[^\]]+\]/gi, "")
         .replace(/\[KAYIT:[^\]]+\]/gi, "")
         .replace(/\[SINAV:[^\]]+\]/gi, "")
@@ -2331,6 +2398,11 @@
         .replace(/\[BEKLET:[^\]]+\]/gi, "")
         .replace(/\[ADAY_NO:[^\]]+\]/gi, "")
         .replace(/\[SINAV_SONUC:[^\]]+\]/gi, "")
+        .replace(/\[OGRENDI:[^\]]+\]/gi, "")
+        .replace(/\[KALDI:[^\]]+\]/gi, "")
+        .replace(/\[GRUP:[^\]]+\]/gi, "")
+        .replace(/\[BEC_FAIL:[^\]]+\]/gi, "")
+        .replace(/\[BEC_OK:[^\]]+\]/gi, "")
         .trim();
       const parts = [`[EHLİYET:${eh || "YOK"}]`, `[ESINAV:${eSinav === "GECTI" ? "GECTI" : "GECMEDI"}]`];
       if (gunler?.length) parts.push(`[GUNLER:${gunler.join(",")}]`);
@@ -2341,10 +2413,260 @@
       if (beklet) parts.push(`[BEKLET:1]`);
       if (adayNo) parts.push(`[ADAY_NO:${adayNo}]`);
       if (sinavSonuc) parts.push(`[SINAV_SONUC:${sinavSonuc}]`);
+      if (_og) parts.push(`[OGRENDI:1]`);
+      if (_ka) parts.push(`[KALDI:1]`);
+      if (_gr) parts.push(`[GRUP:${_gr}]`);
+      if (_bf.length) parts.push(`[BEC_FAIL:${_bf.join(",")}]`);
+      if (_bo.length) parts.push(`[BEC_OK:${_bo.join(",")}]`);
       if (fotoUrl) parts.push(`[FOTO_URL:${fotoUrl}]`);
       if (clean) parts.push(clean);
       return parts.join(" ");
     }
+
+    // === V26 CORE HELPERS ===
+    const ADAY_BECERILER = [
+      "8 Çizme", "Slalom", "Denge Çizgisi", "Engelden Kaçma",
+      "Ani Fren", "U Dönüşü", "Dış Parkur", "Sinyaller", "Dış Parkur Ezber"
+    ];
+    function v26AyarGet() {
+      const def = { sabahOzet: true, sesliOkuma: true, sonAyarHatirla: true };
+      try { return { ...def, ...(JSON.parse(localStorage.getItem("moto_v26_ayar") || "{}") || {}) }; } catch (_e) { return def; }
+    }
+    function v26AyarSet(patch) {
+      const next = { ...v26AyarGet(), ...(patch || {}) };
+      saveLocal("moto_v26_ayar", next);
+      return next;
+    }
+    function adayOgrendiMi(aday) {
+      if (!aday) return false;
+      if (mevcutEhliyetBilgisi(aday.notlar).ogrendi) return true;
+      try {
+        const m = JSON.parse(localStorage.getItem("moto_ogrendi_v26") || "{}");
+        return Boolean(m[String(aday.id)]);
+      } catch (_e) { return false; }
+    }
+    function adayBeceriBilgisi(aday) {
+      if (!aday) return { fail: [], ok: [] };
+      const eh = mevcutEhliyetBilgisi(aday.notlar);
+      let fail = [...(eh.becFail || [])];
+      let ok = [...(eh.becOk || [])];
+      if (!fail.length && !ok.length) {
+        try {
+          const all = JSON.parse(localStorage.getItem("moto_beceri_v26") || "{}");
+          const rec = all[String(aday.id)];
+          if (rec) { fail = [...(rec.fail || [])]; ok = [...(rec.ok || [])]; }
+        } catch (_e) {}
+      }
+      return {
+        fail: [...new Set(fail.filter(x => ADAY_BECERILER.includes(x)))],
+        ok: [...new Set(ok.filter(x => ADAY_BECERILER.includes(x)))]
+      };
+    }
+    function adaySinavaHazirMi(aday) {
+      if (!aday) return false;
+      const b = adayBeceriBilgisi(aday);
+      return b.ok.length >= ADAY_BECERILER.length && b.fail.length === 0;
+    }
+    function adayKaldiMi(aday) {
+      if (!aday) return false;
+      const eh = mevcutEhliyetBilgisi(aday.notlar);
+      if (eh.kaldi) return true;
+      if (String(eh.sinavSonuc || "").toUpperCase().includes("KALDI")) return true;
+      return false;
+    }
+    function adayGrupPartnerId(aday) {
+      if (!aday) return "";
+      const fromNote = mevcutEhliyetBilgisi(aday.notlar).grupId;
+      if (fromNote) return String(fromNote);
+      try {
+        const g = JSON.parse(localStorage.getItem("moto_grup_v26") || "{}");
+        return String(g[String(aday.id)] || "");
+      } catch (_e) { return ""; }
+    }
+    function markaModelAyir(modelStr) {
+      let s = String(modelStr || "").trim();
+      if (!s) return "";
+      const brands = ["Honda", "Bajaj", "Yamaha", "Kawasaki", "Suzuki", "CFMoto", "CF Moto", "RKS", "Kuba", "Mondial", "TVS", "KTM", "BMW", "Ducati", "Triumph", "Sym", "SYM", "Kymco", "Benelli", "Arora", "Yuki", "Voge", "QJMotor", "Aprilia", "Vespa", "Piaggio"];
+      for (const br of brands) {
+        const re = new RegExp("^" + br.replace(/\s+/g, "\\s+") + "\\s+", "i");
+        if (re.test(s)) { s = s.replace(re, "").trim(); break; }
+      }
+      return s;
+    }
+    function maasOdemeDurumMap() {
+      try { return JSON.parse(localStorage.getItem("moto_maas_odeme_v26") || "{}") || {}; } catch (_e) { return {}; }
+    }
+    function motorBakimMap() {
+      try { return JSON.parse(localStorage.getItem("moto_motor_bakim_v26") || "{}") || {}; } catch (_e) { return {}; }
+    }
+    function yaklasanBakimUyarilari() {
+      const bm = motorBakimMap();
+      const bugun = bugunISO();
+      const uyarilar = [];
+      (state.motosikletler || []).forEach(m => {
+        const rec = bm[String(m.id)] || {};
+        [["yag", "Yağ Değişimi"], ["zincir", "Zincir Bakımı"], ["sigorta", "Sigorta"], ["muayene", "Muayene"]].forEach(([k, lbl]) => {
+          const dt = String(rec[k] || "").trim();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
+          const kalan = gunFarki(bugun, dt);
+          if (kalan <= 15) uyarilar.push({ motorId: m.id, plaka: m.plaka, model: m.model, tur: lbl, tarih: dt, kalan });
+        });
+      });
+      return uyarilar.sort((a, b) => a.kalan - b.kalan);
+    }
+    function sonKayitAyarGet() {
+      try { return JSON.parse(localStorage.getItem("moto_son_kayit_ayar_v26") || "{}") || {}; } catch (_e) { return {}; }
+    }
+    function sonKayitAyarSave(patch) {
+      if (!v26AyarGet().sonAyarHatirla) return;
+      saveLocal("moto_son_kayit_ayar_v26", { ...sonKayitAyarGet(), ...(patch || {}) });
+    }
+    async function adayNotlarGuncelleVeKaydet(aday, extraV26) {
+      if (!aday) return;
+      const eh = mevcutEhliyetBilgisi(aday.notlar);
+      const yeniNot = notBirlestir(
+        eh.sinif, eh.eGecti ? "GECTI" : "GECMEDI", aday.notlar,
+        eh.fotoUrl, eh.gunler, eh.pasif, eh.kayitTarihi, eh.sinavTarihi,
+        eh.beklet, eh.adayNo, eh.sinavSonuc, eh.saatler, extraV26
+      );
+      aday.notlar = yeniNot;
+      if (state.user && sb) {
+        try { await sb.from("adaylar").update({ notlar: yeniNot }).eq("id", aday.id); } catch (_e) {}
+      }
+      if (state.user) saveLocalDataCache(state.user.id);
+    }
+    window.adayOgrendiToggle = async (adayId) => {
+      const a = adayBul(adayId);
+      if (!a) return;
+      const next = !adayOgrendiMi(a);
+      try {
+        const m = JSON.parse(localStorage.getItem("moto_ogrendi_v26") || "{}");
+        if (next) m[String(a.id)] = true; else delete m[String(a.id)];
+        saveLocal("moto_ogrendi_v26", m);
+      } catch (_e) {}
+      await adayNotlarGuncelleVeKaydet(a, { ogrendi: next });
+      toast(next ? "İlk derste öğrendi olarak işaretlendi! 2. derste çakışma engeli kalktı." : "Tekrar Bilmiyor kuralına alındı.");
+      if (typeof renderProfil === "function" && state.seciliAdayId === a.id) renderProfil(a.id);
+      if (typeof renderAdaylar === "function") renderAdaylar();
+      if (typeof renderTakvim === "function") renderTakvim();
+    };
+    window.adayBeceriIsaretle = async (adayId, beceri, hedefDurum) => {
+      const a = adayBul(adayId);
+      if (!a || !ADAY_BECERILER.includes(beceri)) return;
+      const b = adayBeceriBilgisi(a);
+      let fail = b.fail.filter(x => x !== beceri);
+      let ok = b.ok.filter(x => x !== beceri);
+      if (hedefDurum === "fail") fail.push(beceri);
+      else if (hedefDurum === "ok") ok.push(beceri);
+      try {
+        const all = JSON.parse(localStorage.getItem("moto_beceri_v26") || "{}");
+        all[String(a.id)] = { fail, ok };
+        saveLocal("moto_beceri_v26", all);
+      } catch (_e) {}
+      await adayNotlarGuncelleVeKaydet(a, { becFail: fail, becOk: ok });
+      if (typeof renderProfil === "function" && state.seciliAdayId === a.id) renderProfil(a.id);
+      if (typeof renderAdaylar === "function") renderAdaylar();
+      if (typeof renderTakvim === "function") renderTakvim();
+      if (ok.length === ADAY_BECERILER.length && fail.length === 0) toast(`${a.ad_soyad}: Tüm beceriler tamamlandı — Sınava Hazır! ✅`);
+    };
+    window.adayGrupBaglaKaydet = async (adayId, partnerId) => {
+      const a = adayBul(adayId);
+      if (!a) return;
+      const pId = String(partnerId || "").trim();
+      const eskiPartnerId = adayGrupPartnerId(a);
+      try {
+        const g = JSON.parse(localStorage.getItem("moto_grup_v26") || "{}");
+        if (eskiPartnerId && g[eskiPartnerId] === String(a.id)) delete g[eskiPartnerId];
+        if (pId && pId !== String(a.id)) { g[String(a.id)] = pId; g[pId] = String(a.id); }
+        else { delete g[String(a.id)]; }
+        saveLocal("moto_grup_v26", g);
+      } catch (_e) {}
+      if (eskiPartnerId && eskiPartnerId !== pId) {
+        const ep = adayBul(eskiPartnerId);
+        if (ep) await adayNotlarGuncelleVeKaydet(ep, { grupId: "" });
+      }
+      await adayNotlarGuncelleVeKaydet(a, { grupId: pId && pId !== String(a.id) ? pId : "" });
+      if (pId && pId !== String(a.id)) {
+        const p = adayBul(pId);
+        if (p) await adayNotlarGuncelleVeKaydet(p, { grupId: String(a.id) });
+        toast(`${a.ad_soyad} ve ${p?.ad_soyad || "aday"} birlikte planlanacak şekilde bağlandı.`);
+      } else {
+        toast("Birlikte planlama bağlantısı kaldırıldı.");
+      }
+      if (typeof renderProfil === "function" && state.seciliAdayId === a.id) renderProfil(a.id);
+    };
+    window.siradakiDersiSesliOku = () => {
+      if (!v26AyarGet().sesliOkuma) return toast("Sesli okuma Ayarlar'dan kapalı.");
+      if (!("speechSynthesis" in window)) return toast("Bu cihazda sesli okuma desteklenmiyor.");
+      const now = istanbulNow();
+      const bugun = now.iso;
+      const adayDersler = state.dersler
+        .filter(d => d.ders_tarihi === bugun && d.durum !== "İPTAL EDİLDİ")
+        .sort(dersSaatKarsilastir)
+        .filter(d => {
+          const [h, m] = String(d.baslangic_saati || "16:00").slice(0, 5).split(":").map(Number);
+          return ((h || 0) * 60 + (m || 0) + 55) >= now.totalMin;
+        });
+      if (!adayDersler.length) {
+        const ut = new SpeechSynthesisUtterance("Bugün için kalan dersiniz bulunmuyor.");
+        ut.lang = "tr-TR";
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(ut);
+        return toast("Bugün için kalan ders bulunmuyor.");
+      }
+      const ilkSaat = String(adayDersler[0].baslangic_saati).slice(0, 5);
+      const ayniSaat = adayDersler.filter(d => String(d.baslangic_saati).slice(0, 5) === ilkSaat);
+      const parcalar = ayniSaat.map(d => {
+        const a = adayBul(d.aday_id);
+        const mb = adayDersMotorBilgisi(d);
+        const sira = adayDersSirasiBul(d);
+        const bf = adayBeceriBilgisi(a).fail;
+        const ek = bf.length ? `, eksik beceriler: ${bf.slice(0, 2).join(" ve ")}` : "";
+        return `${a?.ad_soyad || "Aday"}, ${mb.sinif}, ${markaModelAyir(mb.model)}, ${sira}. ders${ek}`;
+      });
+      const metin = `Sıradaki ders saat ${ilkSaat}. ${parcalar.join(". ")}`;
+      const ut = new SpeechSynthesisUtterance(metin);
+      ut.lang = "tr-TR";
+      ut.rate = 0.96;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(ut);
+      toast(`🔊 ${ilkSaat} dersi sesli okunuyor...`);
+    };
+    window.bosalanSaatOnerModal = (tarih, saat, silinenAdayId = "") => {
+      const sa = String(saat || "").slice(0, 5);
+      if (!tarih || !sa) return;
+      const ayniSaat = state.dersler.filter(d => d.ders_tarihi === tarih && String(d.baslangic_saati).slice(0, 5) === sa && d.durum !== "İPTAL EDİLDİ");
+      if (ayniSaat.length >= 2) return;
+      const adaylar = (state.adaylar || []).filter(a => {
+        if (String(a.id) === String(silinenAdayId)) return false;
+        const eh = mevcutEhliyetBilgisi(a.notlar);
+        if (eh.pasif || eh.beklet || String(a.durum || "").toLocaleUpperCase("tr-TR") === "PASİF" || String(a.durum || "").toLocaleUpperCase("tr-TR") === "GECMIS") return false;
+        const mevcut = state.dersler.filter(d => String(d.aday_id) === String(a.id) && d.durum !== "İPTAL EDİLDİ");
+        if (mevcut.length >= adayToplamHedef(a.id)) return false;
+        if (mevcut.some(d => d.ders_tarihi === tarih && String(d.baslangic_saati).slice(0, 5) === sa)) return false;
+        if (bilmeyenIlk2CakismaVarMi(a, tarih, sa)) return false;
+        const sinif = adaySinifKodu(a.id);
+        return Boolean(uygunMotorSec(sinif, tarih, sa, null, [], true));
+      }).slice(0, 5);
+      if (!adaylar.length) return;
+      $("genelModalBaslik").textContent = `Boşalan Saat: ${isoToTr(tarih)} • ${sa}`;
+      $("genelModalGovde").innerHTML = `
+        <div class="sub" style="margin-bottom:10px;">Bu saate uygun, dersi eksik adaylar:</div>
+        ${adaylar.map(a => {
+          const cnt = state.dersler.filter(d => String(d.aday_id) === String(a.id) && d.durum !== "İPTAL EDİLDİ").length;
+          return `<div class="list-item" style="margin-bottom:6px;">
+            <div>
+              <strong>${escHtml(a.ad_soyad)}</strong>
+              <div class="sub">${escHtml(adaySinifKodu(a.id))} • ${cnt}/${adayToplamHedef(a.id)} ders ${bilmeyenMi(a) && !adayOgrendiMi(a) ? "• Bilmiyor" : ""}</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-green" onclick="modalKapat('genelModal');adayTakvimdenDersEkle('${a.id}','${tarih}')">Seç</button>
+          </div>`;
+        }).join("")}
+      `;
+      modalAc("genelModal");
+    };
+    // === /V26 CORE HELPERS ===
+
     function adayKayitTarihi(a) {
       if (a?.baslangic_tarihi && /^\d{4}-\d{2}-\d{2}$/.test(a.baslangic_tarihi)) return a.baslangic_tarihi;
       const fromNote = mevcutEhliyetBilgisi(a?.notlar).kayitTarihi;
@@ -2496,7 +2818,7 @@
       return all.findIndex(x => x.id === "__probe__") + 1;
     }
     function bilmeyenIlk2CakismaVarMi(aday, tarih, saat, extraTaslak = [], excludeDersId = null) {
-      if (!aday || !bilmeyenMi(aday)) return false;
+      if (!aday || !bilmeyenMi(aday) || adayOgrendiMi(aday)) return false;
       const sa = String(saat || "").slice(0, 5);
       const benimSira = adayTarihSaatSiraBul(aday.id, tarih, sa, extraTaslak, excludeDersId);
       if (benimSira > 2) return false;
@@ -2507,7 +2829,7 @@
       return ayniSaat.some(d => {
         if (String(d.aday_id) === String(aday.id)) return false;
         const da = adayBul(d.aday_id);
-        if (!da || !bilmeyenMi(da)) return false;
+        if (!da || !bilmeyenMi(da) || adayOgrendiMi(da)) return false;
         return adayDersSirasiBul(d, extraTaslak) <= 2;
       });
     }
@@ -2696,10 +3018,14 @@
 
               let bilmeyenCeza = 0;
               if (bilmeyenIlk2CakismaVarMi(aday, gun, saat, taslak)) continue; // İlk 2 derste bilmeyen adaylar ASLA çakışmaz
-              if (dersNo <= 2 && bilmeyenMi(aday)) {
-                const mevcutDigerBilmeyen = ayniSaat.filter(d => bilmeyenMi(adayBul(d.aday_id))).length;
+              if (dersNo <= 2 && bilmeyenMi(aday) && !adayOgrendiMi(aday)) {
+                const mevcutDigerBilmeyen = ayniSaat.filter(d => { const da = adayBul(d.aday_id); return da && bilmeyenMi(da) && !adayOgrendiMi(da); }).length;
                 if (mevcutDigerBilmeyen >= 1) bilmeyenCeza = -300;
-                else if (ayniSaat.length >= 1) bilmeyenCeza = 300;
+                else if (ayniSaat.length === 1) bilmeyenCeza = 1800; // Akıllı Eşleştirme: tek Biliyor/Öğrendi adaylı saate öncelik
+              }
+              const _partnerId = adayGrupPartnerId(aday);
+              if (_partnerId && ayniSaat.some(d => String(d.aday_id) === String(_partnerId))) {
+                bilmeyenCeza += 9500; // Birlikte Planla: arkadaşıyla aynı saat önceliği
               }
 
               const motor = uygunMotorSec(buDersSinif, gun, saat, ilkA2MotorId, taslak, !sabitMotor || sinif === "A");
@@ -3151,32 +3477,48 @@
       const gunDersleri = state.dersler.filter(d => d.ders_tarihi === bugun && d.durum !== "İPTAL EDİLDİ").sort(dersSaatKarsilastir);
       if (!gunDersleri.length) return;
 
-      // 1) Günün ilk dersine 30 dakika kala
+      // 0) Sabah tek bildirimlik gün özeti (10:00–10:10 arası)
+      if (v26AyarGet().sabahOzet && now.totalMin >= 600 && now.totalMin <= 610) {
+        const ilkSaat = String(gunDersleri[0].baslangic_saati || "16:00").slice(0, 5);
+        const bilSay = gunDersleri.filter(d => bilmeyenMi(adayBul(d.aday_id)) && adayDersSirasiBul(d) === 1).length;
+        const sonSay = gunDersleri.filter(d => {
+          const a = adayBul(d.aday_id);
+          return a && adayDersSirasiBul(d) >= Math.max(1, adayToplamHedef(a.id));
+        }).length;
+        const ek = [bilSay ? `${bilSay} Bilmiyor` : "", sonSay ? `${sonSay} Son Ders` : ""].filter(Boolean).join(", ");
+        bildirimEkle(`sabah_ozet_${bugun}`, "Günlük Ders Özeti", `Bugün ${gunDersleri.length} ders var • İlk ders ${ilkSaat}${ek ? ` • ${ek}` : ""}.`, false);
+      }
+
+      // 1) Günün ilk dersine gerçek kalan dakika (30 dk – 1 dk; geçmişte ASLA gönderme)
       const ilkDers = gunDersleri[0];
       const ilkSaat = String(ilkDers.baslangic_saati || "16:00").slice(0, 5);
       const [ih, im] = ilkSaat.split(":").map(Number);
       const ilkBasMin = (ih || 16) * 60 + (im || 0);
-      if (now.totalMin >= ilkBasMin - 30 && now.totalMin <= ilkBasMin) {
+      const kalanIlk = ilkBasMin - now.totalMin;
+      if (kalanIlk <= 30 && kalanIlk >= 1) {
         const ilkSayi = gunDersleri.filter(d => String(d.baslangic_saati || "").slice(0, 5) === ilkSaat).length;
-        bildirimEkle(`ilk_${bugun}`, "İlk Ders Hatırlatması", `Ders başlamasına 30 dakika kaldı (${ilkSaat} • ${ilkSayi} aday).`, true);
+        bildirimEkle(`ilk_${bugun}_${ilkSaat}`, "İlk Ders Hatırlatması", `İlk dersin başlamasına ${kalanIlk} dakika kaldı (${ilkSaat} • ${ilkSayi} aday).`, true);
       }
 
-      // 2) Her dersin bitimine 4 dakika kala
+      // 2) Her dersin bitimine gerçek kalan dakika (4 dk – 0 dk)
       const saatler = [...new Set(gunDersleri.map(d => String(d.baslangic_saati || "").slice(0, 5)))];
       saatler.forEach(s => {
         const [sh, sm] = s.split(":").map(Number);
         const bitMin = (sh || 16) * 60 + (sm || 0) + 60;
-        if (now.totalMin >= bitMin - 4 && now.totalMin <= bitMin) {
-          bildirimEkle(`bitis_${bugun}_${s}`, "Dersi Bitir", `${s} dersinin bitimine 4 dakika kaldı.`, true);
+        const kalanBit = bitMin - now.totalMin;
+        if (kalanBit <= 4 && kalanBit >= 0) {
+          const yazi = kalanBit === 0 ? "sona erdi" : `bitimine ${kalanBit} dakika kaldı`;
+          bildirimEkle(`bitis_${bugun}_${s}`, "Dersi Bitir", `${s} dersinin ${yazi}.`, true);
         }
       });
 
-      // 3) İlk dersi olan adaylar & 4) Sınava yaklaşan son 2 derste "Son ders, sınava hazırla"
+      // 3) Kilit ekranı kısa ders brifingi (dersten 10 dk önce – başladıktan en fazla 2 dk sonra)
       gunDersleri.forEach(d => {
         const saat = String(d.baslangic_saati || "16:00").slice(0, 5);
         const [dh, dm] = saat.split(":").map(Number);
         const startMin = (dh || 16) * 60 + (dm || 0);
-        if (now.totalMin < startMin - 5 || now.totalMin > startMin + 60) return;
+        const kalan = startMin - now.totalMin;
+        if (kalan > 10 || kalan < -2) return;
 
         const aday = adayBul(d.aday_id);
         if (!aday) return;
@@ -3189,25 +3531,38 @@
         ) + 1;
         if (sira <= 0) return;
         const hedef = Math.max(adayToplamHedef(aday.id), adaySirali.length);
+        const failList = adayBeceriBilgisi(aday).fail;
+        const eksikTxt = failList.length ? ` • Eksik: ${failList.slice(0, 3).join(", ")}` : "";
 
         if (sira === 1) {
-          bildirimEkle(
-            `ilk_aday_${bugun}_${saat}_${aday.id}`,
-            "İlk Dersi",
-            `${aday.ad_soyad} (${saat} • ${aday.ehliyet_sinifi || ""}) — Adayın ilk dersi.`,
-            true
-          );
-        }
-        if (sira >= Math.max(1, hedef - 1)) {
-          bildirimEkle(
-            `son_ders_${bugun}_${saat}_${aday.id}`,
-            "Son Ders — Sınava Hazırla",
-            `${aday.ad_soyad} (${saat} • ${sira}/${hedef}. ders) — Son ders, sınava hazırla.`,
-            true
-          );
+          bildirimEkle(`ilk_aday_${bugun}_${saat}_${aday.id}`, "İlk Ders Brifingi", `${aday.ad_soyad} (${saat} • ${aday.ehliyet_sinifi || ""}) — Adayın ilk dersi${eksikTxt}.`, true);
+        } else if (sira >= Math.max(1, hedef - 1)) {
+          bildirimEkle(`son_ders_${bugun}_${saat}_${aday.id}`, "Son Ders — Sınava Hazırla", `${aday.ad_soyad} (${saat} • ${sira}/${hedef}. ders)${eksikTxt}.`, true);
+        } else if (failList.length > 0 && kalan <= 10 && kalan >= 5) {
+          bildirimEkle(`brifing_${bugun}_${saat}_${aday.id}`, `Sıradaki Ders • ${saat}`, `${aday.ad_soyad} (${aday.ehliyet_sinifi || ""} • ${sira}/${hedef}. ders)${eksikTxt}.`, false);
         }
       });
     }
+
+    // v26 Deep-link notification click listener & settings sync
+    (function _initV26Hooks() {
+      try {
+        const av = v26AyarGet();
+        if ($("ayV26SabahOzet")) $("ayV26SabahOzet").checked = Boolean(av.sabahOzet);
+        if ($("ayV26SesliOkuma")) $("ayV26SesliOkuma").checked = Boolean(av.sesliOkuma);
+        if ($("ayV26SonAyar")) $("ayV26SonAyar").checked = Boolean(av.sonAyarHatirla);
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.addEventListener("message", (ev) => {
+            if (ev.data && ev.data.type === "MOTO_NOTIF_CLICK" && ev.data.adayId) {
+              setTimeout(() => { if (typeof adayProfilineGit === "function") adayProfilineGit(ev.data.adayId); }, 180);
+            }
+          });
+        }
+        const _qp = new URLSearchParams(window.location.search || "");
+        const _qa = _qp.get("aday");
+        if (_qa) setTimeout(() => { if (typeof adayProfilineGit === "function" && adayBul(_qa)) adayProfilineGit(_qa); }, 900);
+      } catch (_e) {}
+    })();
 
     // 1-Minute Motivation Quote Rotation + Tap-to-Cycle
     function sonrakiSoz(manual = false) {
@@ -3359,13 +3714,32 @@
       $("kpiBekleyenSaat").textContent = String(bekleyenSaat);
       $("kpiBekleyenAday").textContent = `${bekleyenAdaySet.size} aday`;
 
+      const sinavHaftasiUyari = state.adaylar.filter(a => {
+        if (adayDurumTuru(a) !== "aktif" || adayKaldiMi(a)) return false;
+        const st = adaySinavTarihi(a);
+        if (!st) return false;
+        const fark = gunFarki(bugun, st);
+        if (fark < 0 || fark > 7) return false;
+        const tamam = state.dersler.filter(d => String(d.aday_id) === String(a.id) && d.durum === "GELDİ").length;
+        const failSay = adayBeceriBilgisi(a).fail.length;
+        return tamam < 7 || failSay > 0;
+      });
+      const anaUstSeritHtml = (sinavHaftasiUyari.length ? `
+        <div class="card" style="padding:10px 12px;margin-bottom:10px;border:1px solid rgba(245,158,11,0.55);background:rgba(245,158,11,0.12);cursor:pointer;" onclick="state.adayFiltre='sinavyakin';openView('adaylar');">
+          <div style="font-size:12.5px;font-weight:800;color:#fde68a;">⚠️ Sınav Haftası Uyarısı: ${sinavHaftasiUyari.length} adayda eksik ders/beceri var</div>
+          <div class="sub" style="font-size:11px;margin-top:2px;">${sinavHaftasiUyari.slice(0, 3).map(a => escHtml(a.ad_soyad)).join(", ")}${sinavHaftasiUyari.length > 3 ? ` +${sinavHaftasiUyari.length - 3}` : ""} • Dokunup listeyi aç</div>
+        </div>` : "") + (saatGruplari.size && v26AyarGet().sesliOkuma !== false ? `
+        <div class="row" style="justify-content:flex-end;margin-bottom:8px;">
+          <button type="button" class="btn btn-sm" style="padding:6px 10px;font-size:11.5px;" onclick="siradakiDersiSesliOku()">🔊 Sıradaki Dersi Oku</button>
+        </div>` : "");
+
       const listeEl = $("homeBugunListe");
       if (!saatGruplari.size) {
-        listeEl.innerHTML = `<div class="card sub">Bugün planlanmış ders bulunmuyor. Takvimden ders ekleyebilirsiniz.</div>`;
+        listeEl.innerHTML = `${anaUstSeritHtml}<div class="card sub">Bugün planlanmış ders bulunmuyor. Takvimden ders ekleyebilirsiniz.</div>`;
         return;
       }
 
-      listeEl.innerHTML = [...saatGruplari.entries()].map(([saat, list]) => {
+      listeEl.innerHTML = anaUstSeritHtml + [...saatGruplari.entries()].map(([saat, list]) => {
         const h = parseInt(saat.split(":")[0], 10) || 16;
         const bitSaat = `${String(h + 1).padStart(2, "0")}:00`;
         const z = saatZamanDurumu(bugun, saat);
@@ -3758,17 +4132,7 @@
     };
 
     window.gunlukProgramWpGonder = (tarih) => {
-      const gunDers = state.dersler.filter(d => d.ders_tarihi === tarih && d.durum !== "İPTAL EDİLDİ").sort(dersSaatKarsilastir);
-      if (!gunDers.length) return toast("Bu gün için planlanmış ders bulunmuyor.");
-      const satirlar = gunDers.map(d => {
-        const a = adayBul(d.aday_id);
-        const mb = adayDersMotorBilgisi(d);
-        const saatStr = String(d.baslangic_saati).slice(0, 5);
-        const disNot = isDisParkurSaat(saatStr) ? " (Dış Parkur)" : "";
-        return `• ${saatStr}${disNot} | ${a?.ad_soyad || "Aday"} | ${mb.sinif} • ${mb.model} • ${mb.plaka}`;
-      });
-      const msg = `📅 *${uzunTarihTr(tarih)} Ders Programı*\nEğitmen: ${state.ayarlar.egitmen_adi || "Uğurcan YİĞİT"}\n\n${satirlar.join("\n")}\n\nToplam: ${gunDers.length} ders`;
-      wpAc(state.ayarlar.kurs_telefon, msg);
+      kursaProgramPaylasModal(tarih);
     };
     window.gunlukProgramPngPaylas = async (tarih) => {
       const gunDers = state.dersler.filter(d => d.ders_tarihi === tarih && d.durum !== "İPTAL EDİLDİ").sort(dersSaatKarsilastir);
@@ -4084,11 +4448,15 @@
       }
       const { error } = await db.from("dersler").delete().eq("id", dersId);
       if (error) return toast("Ders silinemedi: " + error.message);
+      const silinenDers = state.dersler.find(x => String(x.id) === String(dersId));
       state.dersler = state.dersler.filter(x => String(x.id) !== String(dersId));
       const a = adayId ? adayBul(adayId) : null;
       toast(`${a ? a.ad_soyad + " dersi" : "Ders"} silindi.`);
       renderTakvim();
       renderAna();
+      if (silinenDers && silinenDers.ders_tarihi >= bugunISO()) {
+        bosalanSaatOnerModal(silinenDers.ders_tarihi, String(silinenDers.baslangic_saati || "").slice(0, 5), adayId || "");
+      }
     };
     window.adayTakvimdenDersEkle = (adayId) => {
       if (!adayId) return;
@@ -4122,6 +4490,9 @@
       toast("Ders silindi.");
       if (state.seciliAdayId) renderProfil(state.seciliAdayId);
       if (typeof renderAna === "function") renderAna();
+      if (d.ders_tarihi >= bugunISO()) {
+        bosalanSaatOnerModal(d.ders_tarihi, String(d.baslangic_saati || "").slice(0, 5), d.aday_id || "");
+      }
     };
     window.takvimDersDegistirKaydet = async (dersId, tarih, saat, zorla = false) => {
       if (!state.user) return;
@@ -4273,6 +4644,8 @@
       toast(`Gerçek Excel dosyası (${k.ad}) indirildi.`);
     };
     $("btnXlsxWpPaylas").onclick = async () => {
+      kursaProgramPaylasModal(state.seciliTakvimTarihi || bugunISO());
+      return;
       const k = kapsamDersleriniGetir();
       const blob = generateXlsxBlob(k.baslik, k.list);
       const file = new File([blob], k.ad, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
@@ -4286,35 +4659,521 @@
       $("btnXlsxIndir").click();
     };
 
+    function _canvasRoundRect(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+    function _sinifRenk(cls) {
+      const c = String(cls || "").toUpperCase();
+      if (c.includes("A1")) return { bg: "#dbeafe", fg: "#1d4ed8", lbl: "A1" };
+      if (c.includes("OTO")) return { bg: "#fce7f3", fg: "#be185d", lbl: "A2 OTO" };
+      if (c.includes("A2")) return { bg: "#fef3c7", fg: "#b45309", lbl: "A2" };
+      return { bg: "#dcfce7", fg: "#15803d", lbl: "A" };
+    }
+    function _saatBitis(saat) {
+      const [h, m] = String(saat || "16:00").slice(0, 5).split(":").map(Number);
+      return `${String(((h || 0) + 1) % 24).padStart(2, "0")}:${String(m || 0).padStart(2, "0")}`;
+    }
+    async function _canvasPaylasPng(canvas, dosyaAd, metin = "") {
+      return new Promise((resolve) => {
+        canvas.toBlob(async (blob) => {
+          if (!blob) return resolve(false);
+          if (navigator.canShare) {
+            try {
+              const file = new File([blob], dosyaAd, { type: "image/png" });
+              const payload = metin ? { files: [file], text: metin } : { files: [file] };
+              if (navigator.canShare({ files: [file] })) {
+                await navigator.share(payload);
+                return resolve(true);
+              }
+            } catch (_e) {
+              if (_e && _e.name === "AbortError") return resolve(false);
+            }
+          }
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url; a.download = dosyaAd; a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          toast("Görsel (PNG) indirildi.");
+          resolve(true);
+        }, "image/png");
+      });
+    }
+    // Locked Card 1: Kursa Günlük Program PNG
     function pngProgramCiz(tarih, gunDers) {
-      const c = $("excelCanvas"), img = $("excelPreviewImg");
-      if (!c || !img) return;
+      const c = $("excelCanvas") || document.createElement("canvas");
+      const img = $("excelPreviewImg");
       const sorted = [...gunDers].sort(dersSaatKarsilastir);
-      const W = 820, rowH = 34, H = 80 + Math.max(1, sorted.length) * rowH + 20;
+      const saatGruplari = [];
+      sorted.forEach(d => {
+        const s = String(d.baslangic_saati || "16:00").slice(0, 5);
+        let g = saatGruplari.find(x => x.saat === s);
+        if (!g) { g = { saat: s, items: [] }; saatGruplari.push(g); }
+        g.items.push(d);
+      });
+      const W = 1080, pad = 28, cardX = pad, cardW = W - pad * 2;
+      const headH = 132, metaH = 48, footH = 54, bodyPad = 22, slotGap = 14, rowH = 66;
+      const slotsH = saatGruplari.length
+        ? saatGruplari.reduce((acc, g) => acc + Math.max(82, g.items.length * rowH), 0) + Math.max(0, saatGruplari.length - 1) * slotGap
+        : 90;
+      const cardH = headH + metaH + bodyPad * 2 + slotsH + footH;
+      const H = cardH + pad * 2;
       c.width = W; c.height = H;
       const ctx = c.getContext("2d");
-      ctx.fillStyle = "#0b1426"; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = "#f59e0b"; ctx.font = "bold 18px sans-serif";
-      ctx.fillText(`Motosiklet Derslerim • ${uzunTarihTr(tarih)}`, 16, 32);
-      ctx.fillStyle = "#94a3b8"; ctx.font = "13px sans-serif";
-      ctx.fillText(`Eğitmen: ${state.ayarlar.egitmen_adi || "Uğurcan YİĞİT"}`, 16, 54);
-      if (!sorted.length) {
-        ctx.fillStyle = "#cbd5e1"; ctx.fillText("Planlanmış ders bulunmamaktadır.", 16, 95);
+      ctx.fillStyle = "#eef2f6"; ctx.fillRect(0, 0, W, H);
+      ctx.save();
+      _canvasRoundRect(ctx, cardX, pad, cardW, cardH, 24);
+      ctx.fillStyle = "#ffffff"; ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = "#dbe2ea"; ctx.stroke();
+      ctx.clip();
+      // Header
+      ctx.fillStyle = "#0f2544"; ctx.fillRect(cardX, pad, cardW, headH);
+      ctx.fillStyle = "#f5b700"; ctx.font = "bold 14px -apple-system, sans-serif";
+      ctx.fillText("MOTOSİKLET DERSLERİM • GÜNLÜK PROGRAM", cardX + 36, pad + 38);
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 32px -apple-system, sans-serif";
+      ctx.fillText(uzunTarihTr(tarih), cardX + 36, pad + 78);
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "17px -apple-system, sans-serif";
+      ctx.fillText(`Mavi Okyanus Sürücü Kursu — Motosiklet Eğitmeni: ${state.ayarlar.egitmen_adi || "Uğurcan YİĞİT"}`, cardX + 36, pad + 108);
+      // Summary box
+      const sbW = 172, sbH = 82, sbX = cardX + cardW - sbW - 36, sbY = pad + 25;
+      _canvasRoundRect(ctx, sbX, sbY, sbW, sbH, 16);
+      ctx.fillStyle = "#1b3860"; ctx.fill();
+      ctx.strokeStyle = "#355786"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f5b700"; ctx.font = "bold 31px -apple-system, sans-serif";
+      ctx.fillText(`${saatGruplari.length} / ${sorted.length}`, sbX + sbW / 2, sbY + 42);
+      ctx.fillStyle = "#e2e8f0"; ctx.font = "13px -apple-system, sans-serif";
+      ctx.fillText("Ders Saati / Aday", sbX + sbW / 2, sbY + 66);
+      ctx.textAlign = "left";
+      // Meta bar
+      const my = pad + headH;
+      ctx.fillStyle = "#f8fafc"; ctx.fillRect(cardX, my, cardW, metaH);
+      ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(cardX, my + metaH); ctx.lineTo(cardX + cardW, my + metaH); ctx.stroke();
+      const sinifSay = { A1: 0, A2: 0, A2_OTO: 0, A: 0 };
+      sorted.forEach(d => { const s = adayDersMotorBilgisi(d).sinif; if (s in sinifSay) sinifSay[s]++; });
+      const sinifStr = Object.entries(sinifSay).filter(([,v]) => v > 0).map(([k,v]) => `${k === "A2_OTO" ? "A2 OTO" : k} (${v})`).join(" • ");
+      ctx.fillStyle = "#334155"; ctx.font = "bold 15px -apple-system, sans-serif";
+      const ilkStr = saatGruplari.length ? saatGruplari[0].saat : "-";
+      const sonStr = saatGruplari.length ? _saatBitis(saatGruplari[saatGruplari.length - 1].saat) : "-";
+      ctx.fillText(`İlk Ders: ${ilkStr}  •  Son Ders Bitiş: ${sonStr}`, cardX + 36, my + 30);
+      ctx.textAlign = "right";
+      ctx.fillText(`Sınıflar: ${sinifStr || "-"}`, cardX + cardW - 36, my + 30);
+      ctx.textAlign = "left";
+      // Slots
+      let sy = my + metaH + bodyPad;
+      if (!saatGruplari.length) {
+        ctx.fillStyle = "#64748b"; ctx.font = "18px -apple-system, sans-serif";
+        ctx.fillText("Bu gün için planlanmış ders bulunmamaktadır.", cardX + 36, sy + 44);
       } else {
-        sorted.forEach((d, i) => {
-          const y = 76 + i * rowH;
-          ctx.fillStyle = i % 2 === 0 ? "#111c33" : "#172440";
-          ctx.fillRect(16, y, W - 32, rowH - 4);
-          const a = adayBul(d.aday_id);
-          const mb = adayDersMotorBilgisi(d);
-          ctx.fillStyle = "#fbbf24"; ctx.font = "bold 13px sans-serif";
-          ctx.fillText(String(d.baslangic_saati).slice(0, 5), 26, y + 20);
-          ctx.fillStyle = "#f8fafc"; ctx.font = "13px sans-serif";
-          ctx.fillText(`${a?.ad_soyad || "Aday"} – ${mb.sinif} – ${mb.model} – ${mb.plaka}`, 96, y + 20);
+        saatGruplari.forEach(g => {
+          const sh = Math.max(82, g.items.length * rowH);
+          const sx = cardX + 30, sw = cardW - 60, timeW = 148;
+          _canvasRoundRect(ctx, sx, sy, sw, sh, 14);
+          ctx.fillStyle = "#ffffff"; ctx.fill();
+          ctx.strokeStyle = "#d5dee8"; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.save();
+          _canvasRoundRect(ctx, sx, sy, sw, sh, 14); ctx.clip();
+          ctx.fillStyle = "#f1f5f9"; ctx.fillRect(sx, sy, timeW, sh);
+          ctx.restore();
+          ctx.beginPath(); ctx.moveTo(sx + timeW, sy); ctx.lineTo(sx + timeW, sy + sh);
+          ctx.strokeStyle = "#d5dee8"; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#0b192c"; ctx.font = "bold 26px -apple-system, sans-serif";
+          const dpMi = isDisParkurSaat(g.saat);
+          ctx.fillText(g.saat, sx + timeW / 2, sy + sh / 2 - (dpMi ? 8 : 0));
+          ctx.fillStyle = "#64748b"; ctx.font = "13px -apple-system, sans-serif";
+          ctx.fillText(`${g.saat} – ${_saatBitis(g.saat)}`, sx + timeW / 2, sy + sh / 2 + (dpMi ? 12 : 18));
+          if (dpMi) {
+            _canvasRoundRect(ctx, sx + 32, sy + sh / 2 + 20, timeW - 64, 20, 10);
+            ctx.fillStyle = "#e0f2fe"; ctx.fill();
+            ctx.fillStyle = "#0369a1"; ctx.font = "bold 11px -apple-system, sans-serif";
+            ctx.fillText("Dış Parkur", sx + timeW / 2, sy + sh / 2 + 34);
+          }
+          ctx.textAlign = "left";
+          g.items.forEach((d, idx) => {
+            const ry = sy + idx * (sh / g.items.length);
+            const rh = sh / g.items.length;
+            if (idx > 0) {
+              ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = "#d5dee8";
+              ctx.beginPath(); ctx.moveTo(sx + timeW, ry); ctx.lineTo(sx + sw, ry); ctx.stroke();
+              ctx.restore();
+            }
+            const a = adayBul(d.aday_id);
+            const mb = adayDersMotorBilgisi(d);
+            const sira = adayDersSirasiBul(d);
+            const hedef = a ? adayToplamHedef(a.id) : 7;
+            const ad = a?.ad_soyad || "Aday";
+            ctx.fillStyle = "#0f172a"; ctx.font = "bold 19px -apple-system, sans-serif";
+            ctx.fillText(ad, sx + timeW + 20, ry + rh / 2 + 6);
+            const nameW = ctx.measureText(ad).width;
+            if (sira === 1 || sira >= hedef) {
+              const tLbl = sira === 1 ? "İlk Ders" : "Son Ders";
+              const tx = sx + timeW + 30 + nameW;
+              _canvasRoundRect(ctx, tx, ry + rh / 2 - 11, 66, 20, 10);
+              ctx.fillStyle = sira === 1 ? "#fee2e2" : "#dcfce7"; ctx.fill();
+              ctx.textAlign = "center";
+              ctx.fillStyle = sira === 1 ? "#b91c1c" : "#166534"; ctx.font = "bold 11px -apple-system, sans-serif";
+              ctx.fillText(tLbl, tx + 33, ry + rh / 2 + 3);
+              ctx.textAlign = "left";
+            }
+            // Class badge
+            const sr = _sinifRenk(mb.sinif);
+            const cx = sx + sw - 335;
+            _canvasRoundRect(ctx, cx, ry + rh / 2 - 13, 66, 26, 8);
+            ctx.fillStyle = sr.bg; ctx.fill();
+            ctx.textAlign = "center";
+            ctx.fillStyle = sr.fg; ctx.font = "bold 13px -apple-system, sans-serif";
+            ctx.fillText(sr.lbl, cx + 33, ry + rh / 2 + 5);
+            // Bike model + smaller plate box
+            const mx = sx + sw - 252, mw = 136, mh = 42;
+            _canvasRoundRect(ctx, mx, ry + rh / 2 - mh / 2, mw, mh, 8);
+            ctx.fillStyle = "#f8fafc"; ctx.fill();
+            ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1; ctx.stroke();
+            ctx.fillStyle = "#0f2544"; ctx.font = "bold 13.5px -apple-system, sans-serif";
+            ctx.fillText(markaModelAyir(mb.model) || "-", mx + mw / 2, ry + rh / 2 - 3);
+            ctx.fillStyle = "#64748b"; ctx.font = "bold 10.5px -apple-system, sans-serif";
+            ctx.fillText(mb.plaka || "-", mx + mw / 2, ry + rh / 2 + 13);
+            // Lesson no
+            ctx.textAlign = "right";
+            ctx.fillStyle = "#475569"; ctx.font = "bold 15px -apple-system, sans-serif";
+            ctx.fillText(`${sira} / ${hedef}. ders`, sx + sw - 20, ry + rh / 2 + 5);
+            ctx.textAlign = "left";
+          });
+          sy += sh + slotGap;
         });
       }
-      img.src = c.toDataURL("image/png");
+      // Footer
+      const fy = pad + cardH - footH;
+      ctx.fillStyle = "#f8fafc"; ctx.fillRect(cardX, fy, cardW, footH);
+      ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(cardX, fy); ctx.lineTo(cardX + cardW, fy); ctx.stroke();
+      ctx.fillStyle = "#64748b"; ctx.font = "13.5px -apple-system, sans-serif";
+      ctx.fillText(`Mavi Okyanus Sürücü Kursu • ${state.ayarlar.egitmen_adi || "Uğurcan YİĞİT"}`, cardX + 36, fy + 32);
+      ctx.textAlign = "right";
+      ctx.fillText("Değişikliklerde eğitmen bilgi verir", cardX + cardW - 36, fy + 32);
+      ctx.textAlign = "left";
+      ctx.restore();
+      if (img) img.src = c.toDataURL("image/png");
+      return c;
     }
+
+    // Locked Card 2: Aylık / Tümü Tek Yüksek Çözünürlüklü 4-Sütunlu PNG
+    function pngAylikTopluProgramCiz(baslik, dersListesi) {
+      const c = document.createElement("canvas");
+      const sorted = [...dersListesi].sort(dersSaatKarsilastir);
+      const gunMap = new Map();
+      sorted.forEach(d => {
+        if (!gunMap.has(d.ders_tarihi)) gunMap.set(d.ders_tarihi, []);
+        gunMap.get(d.ders_tarihi).push(d);
+      });
+      const gunler = [...gunMap.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+      const cols = gunler.length <= 2 ? Math.max(1, gunler.length) : (gunler.length <= 6 ? 2 : 4);
+      const W = cols === 4 ? 1920 : 1120;
+      const pad = 26, cardW = W - pad * 2, headH = 128, metaH = 46, footH = 52;
+      const innerPad = 18, gap = 12, rowH = 38, dHeadH = 36;
+      const colW = (cardW - innerPad * 2 - gap * (cols - 1)) / cols;
+      const rowGroups = [];
+      for (let i = 0; i < gunler.length; i += cols) {
+        const slice = gunler.slice(i, i + cols);
+        const maxRows = Math.max(1, ...slice.map(([, list]) => list.length));
+        rowGroups.push({ slice, h: dHeadH + maxRows * rowH + 8 });
+      }
+      const gridH = rowGroups.reduce((a, g) => a + g.h, 0) + Math.max(0, rowGroups.length - 1) * gap;
+      const cardH = headH + metaH + innerPad * 2 + Math.max(100, gridH) + footH;
+      const H = cardH + pad * 2;
+      c.width = W; c.height = H;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#eef2f6"; ctx.fillRect(0, 0, W, H);
+      ctx.save();
+      _canvasRoundRect(ctx, pad, pad, cardW, cardH, 24);
+      ctx.fillStyle = "#ffffff"; ctx.fill();
+      ctx.strokeStyle = "#dbe2ea"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.clip();
+      ctx.fillStyle = "#0f2544"; ctx.fillRect(pad, pad, cardW, headH);
+      ctx.fillStyle = "#f5b700"; ctx.font = `bold ${cols === 4 ? 16 : 14}px -apple-system, sans-serif`;
+      ctx.fillText("MOTOSİKLET DERSLERİM • TOPLAM / AYLIK PROGRAM", pad + 36, pad + 36);
+      ctx.fillStyle = "#ffffff"; ctx.font = `bold ${cols === 4 ? 36 : 30}px -apple-system, sans-serif`;
+      ctx.fillText(baslik, pad + 36, pad + 78);
+      ctx.fillStyle = "#cbd5e1"; ctx.font = `bold ${cols === 4 ? 18 : 15.5}px -apple-system, sans-serif`;
+      ctx.fillText(`Mavi Okyanus Sürücü Kursu — Motosiklet Eğitmeni: ${state.ayarlar.egitmen_adi || "Uğurcan YİĞİT"}`, pad + 36, pad + 108);
+      const sbW = cols === 4 ? 250 : 200, sbH = 80, sbX = pad + cardW - sbW - 36, sbY = pad + 24;
+      _canvasRoundRect(ctx, sbX, sbY, sbW, sbH, 16);
+      ctx.fillStyle = "#1b3860"; ctx.fill();
+      ctx.strokeStyle = "#355786"; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f5b700"; ctx.font = `bold ${cols === 4 ? 32 : 27}px -apple-system, sans-serif`;
+      ctx.fillText(`${gunler.length} / ${sorted.length}`, sbX + sbW / 2, sbY + 41);
+      ctx.fillStyle = "#e2e8f0"; ctx.font = "13px -apple-system, sans-serif";
+      ctx.fillText("Aktif Gün / Aday Slot", sbX + sbW / 2, sbY + 64);
+      ctx.textAlign = "left";
+      // Meta bar
+      const my = pad + headH;
+      ctx.fillStyle = "#f8fafc"; ctx.fillRect(pad, my, cardW, metaH);
+      ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(pad, my + metaH); ctx.lineTo(pad + cardW, my + metaH); ctx.stroke();
+      ctx.fillStyle = "#334155"; ctx.font = `bold ${cols === 4 ? 15 : 13.5}px -apple-system, sans-serif`;
+      ctx.fillText("İ = İlk Ders  •  S = Son Ders", pad + 36, my + 29);
+      ctx.textAlign = "right";
+      ctx.fillText("Tek yüksek çözünürlüklü PNG • Yakınlaştırarak net okunur", pad + cardW - 36, my + 29);
+      ctx.textAlign = "left";
+      // Grid
+      let gy = my + metaH + innerPad;
+      rowGroups.forEach(rg => {
+        rg.slice.forEach(([iso, items], ci) => {
+          const dx = pad + innerPad + ci * (colW + gap);
+          const dh = rg.h;
+          _canvasRoundRect(ctx, dx, gy, colW, dh, 14);
+          ctx.fillStyle = "#ffffff"; ctx.fill();
+          ctx.strokeStyle = "#cfd8e3"; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.save();
+          _canvasRoundRect(ctx, dx, gy, colW, dh, 14); ctx.clip();
+          ctx.fillStyle = "#f1f5f9"; ctx.fillRect(dx, gy, colW, dHeadH);
+          ctx.restore();
+          ctx.beginPath(); ctx.moveTo(dx, gy + dHeadH); ctx.lineTo(dx + colW, gy + dHeadH);
+          ctx.strokeStyle = "#cfd8e3"; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.fillStyle = "#0f2544"; ctx.font = "bold 14px -apple-system, sans-serif";
+          ctx.fillText(`${isoToTr(iso)} ${gunAdi(iso).slice(0, 3)}`, dx + 12, gy + 23);
+          _canvasRoundRect(ctx, dx + colW - 70, gy + 8, 58, 20, 9);
+          ctx.fillStyle = "#e0f2fe"; ctx.fill();
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#0369a1"; ctx.font = "bold 11px -apple-system, sans-serif";
+          ctx.fillText(`${items.length} aday`, dx + colW - 41, gy + 22);
+          ctx.textAlign = "left";
+          items.forEach((d, ri) => {
+            const ry = gy + dHeadH + ri * rowH;
+            if (ri > 0) {
+              ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = "#e2e8f0";
+              ctx.beginPath(); ctx.moveTo(dx, ry); ctx.lineTo(dx + colW, ry); ctx.stroke();
+              ctx.restore();
+            }
+            const a = adayBul(d.aday_id);
+            const mb = adayDersMotorBilgisi(d);
+            const sira = adayDersSirasiBul(d);
+            const hedef = a ? adayToplamHedef(a.id) : 7;
+            const saat = String(d.baslangic_saati).slice(0, 5);
+            const parts = String(a?.ad_soyad || "Aday").trim().split(/\s+/);
+            const kisaAd = cols === 4 && parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : String(a?.ad_soyad || "Aday").slice(0, 18);
+            ctx.fillStyle = "#0f2544"; ctx.font = `bold ${cols === 4 ? 11.5 : 13}px -apple-system, sans-serif`;
+            ctx.fillText(saat, dx + 8, ry + rowH / 2 + 4);
+            ctx.fillStyle = "#0f172a"; ctx.font = `bold ${cols === 4 ? 11.5 : 13}px -apple-system, sans-serif`;
+            ctx.fillText(kisaAd + (sira === 1 ? " [İ]" : (sira >= hedef ? " [S]" : "")), dx + 52, ry + rowH / 2 + 4);
+            const sr = _sinifRenk(mb.sinif);
+            const clsX = dx + colW - (cols === 4 ? 186 : 210);
+            _canvasRoundRect(ctx, clsX, ry + rowH / 2 - 10, 48, 20, 5);
+            ctx.fillStyle = sr.bg; ctx.fill();
+            ctx.textAlign = "center";
+            ctx.fillStyle = sr.fg; ctx.font = "bold 9.5px -apple-system, sans-serif";
+            ctx.fillText(sr.lbl, clsX + 24, ry + rowH / 2 + 4);
+            const mx = dx + colW - (cols === 4 ? 132 : 154), mw = cols === 4 ? 92 : 108, mh = 28;
+            _canvasRoundRect(ctx, mx, ry + rowH / 2 - mh / 2, mw, mh, 5);
+            ctx.fillStyle = "#f8fafc"; ctx.fill();
+            ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1; ctx.stroke();
+            ctx.fillStyle = "#0f2544"; ctx.font = "bold 9.8px -apple-system, sans-serif";
+            ctx.fillText(markaModelAyir(mb.model) || "-", mx + mw / 2, ry + rowH / 2 - 1);
+            ctx.fillStyle = "#64748b"; ctx.font = "bold 8px -apple-system, sans-serif";
+            ctx.fillText(mb.plaka || "-", mx + mw / 2, ry + rowH / 2 + 9);
+            ctx.textAlign = "right";
+            ctx.fillStyle = "#475569"; ctx.font = "bold 10.5px -apple-system, sans-serif";
+            ctx.fillText(`${sira}/${hedef}`, dx + colW - 8, ry + rowH / 2 + 4);
+            ctx.textAlign = "left";
+          });
+        });
+        gy += rg.h + gap;
+      });
+      // Footer
+      const fy = pad + cardH - footH;
+      ctx.fillStyle = "#f8fafc"; ctx.fillRect(pad, fy, cardW, footH);
+      ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(pad, fy); ctx.lineTo(pad + cardW, fy); ctx.stroke();
+      ctx.fillStyle = "#64748b"; ctx.font = "13.5px -apple-system, sans-serif";
+      ctx.fillText(`Mavi Okyanus Sürücü Kursu • ${state.ayarlar.egitmen_adi || "Uğurcan YİĞİT"}`, pad + 36, fy + 31);
+      ctx.restore();
+      return c;
+    }
+
+    // Locked Card 3: Adaya Kişisel Ders Programı PNG
+    function pngAdayKisiselProgramCiz(aday, dersler) {
+      const c = document.createElement("canvas");
+      const sorted = [...dersler].sort(dersSaatKarsilastir);
+      const hedef = Math.max(adayToplamHedef(aday.id), sorted.length);
+      const W = 960, pad = 26, cardW = W - pad * 2, headH = 132, metaH = 50, footH = 54;
+      const bodyPad = 20, rowH = 74, rowGap = 11, noteH = 56;
+      const rowsH = sorted.length ? sorted.length * rowH + (sorted.length - 1) * rowGap : 80;
+      const cardH = headH + metaH + bodyPad * 2 + rowsH + noteH + 14 + footH;
+      const H = cardH + pad * 2;
+      c.width = W; c.height = H;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#eef2f6"; ctx.fillRect(0, 0, W, H);
+      ctx.save();
+      _canvasRoundRect(ctx, pad, pad, cardW, cardH, 24);
+      ctx.fillStyle = "#ffffff"; ctx.fill();
+      ctx.strokeStyle = "#dbe2ea"; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.clip();
+      // Header (ONLY "KİŞİSEL DERS PROGRAMI")
+      ctx.fillStyle = "#0f2544"; ctx.fillRect(pad, pad, cardW, headH);
+      ctx.fillStyle = "#f5b700"; ctx.font = "bold 14px -apple-system, sans-serif";
+      ctx.fillText("KİŞİSEL DERS PROGRAMI", pad + 34, pad + 38);
+      const sinif = adaySinifKodu(aday.id);
+      const sr = _sinifRenk(sinif);
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 32px -apple-system, sans-serif";
+      const adStr = String(aday.ad_soyad || "Aday");
+      ctx.fillText(adStr, pad + 34, pad + 78);
+      const adW = ctx.measureText(adStr).width;
+      _canvasRoundRect(ctx, pad + 48 + adW, pad + 54, 62, 26, 7);
+      ctx.fillStyle = sr.bg; ctx.fill();
+      ctx.textAlign = "center";
+      ctx.fillStyle = sr.fg; ctx.font = "bold 13px -apple-system, sans-serif";
+      ctx.fillText(sr.lbl, pad + 48 + adW + 31, pad + 72);
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "16px -apple-system, sans-serif";
+      ctx.fillText(`Mavi Okyanus Sürücü Kursu — Motosiklet Eğitmeni: ${state.ayarlar.egitmen_adi || "Uğurcan YİĞİT"}`, pad + 34, pad + 109);
+      // Summary box
+      const sbW = 176, sbH = 82, sbX = pad + cardW - sbW - 34, sbY = pad + 25;
+      _canvasRoundRect(ctx, sbX, sbY, sbW, sbH, 16);
+      ctx.fillStyle = "#1b3860"; ctx.fill();
+      ctx.strokeStyle = "#355786"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f5b700"; ctx.font = "bold 31px -apple-system, sans-serif";
+      ctx.fillText(`${sorted.length} / ${hedef}`, sbX + sbW / 2, sbY + 42);
+      ctx.fillStyle = "#e2e8f0"; ctx.font = "12.5px -apple-system, sans-serif";
+      ctx.fillText("Planlanan Ders", sbX + sbW / 2, sbY + 65);
+      ctx.textAlign = "left";
+      // Meta bar: NO exam date — Brand + Model + Plate!
+      const my = pad + headH;
+      ctx.fillStyle = "#f8fafc"; ctx.fillRect(pad, my, cardW, metaH);
+      ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(pad, my + metaH); ctx.lineTo(pad + cardW, my + metaH); ctx.stroke();
+      const ilkMb = sorted.length ? adayDersMotorBilgisi(sorted[0]) : (() => { const m = adaySabitMotorBul(aday.id); return { model: m?.model || "-", plaka: m?.plaka || "-" }; })();
+      ctx.fillStyle = "#334155"; ctx.font = "bold 15px -apple-system, sans-serif";
+      ctx.fillText(`Motosiklet: ${ilkMb.model} • ${ilkMb.plaka}`, pad + 34, my + 31);
+      ctx.textAlign = "right";
+      ctx.fillText(`Sınıf: ${sr.lbl}`, pad + cardW - 34, my + 31);
+      ctx.textAlign = "left";
+      // Rows
+      let ry = my + metaH + bodyPad;
+      if (!sorted.length) {
+        ctx.fillStyle = "#64748b"; ctx.font = "17px -apple-system, sans-serif";
+        ctx.fillText("Henüz planlanmış dersiniz bulunmamaktadır.", pad + 34, ry + 42);
+      } else {
+        sorted.forEach((d, idx) => {
+          const rx = pad + 28, rw = cardW - 56, noW = 86;
+          _canvasRoundRect(ctx, rx, ry, rw, rowH, 14);
+          ctx.fillStyle = "#ffffff"; ctx.fill();
+          ctx.strokeStyle = "#d5dee8"; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.save();
+          _canvasRoundRect(ctx, rx, ry, rw, rowH, 14); ctx.clip();
+          ctx.fillStyle = "#f1f5f9"; ctx.fillRect(rx, ry, noW, rowH);
+          ctx.restore();
+          ctx.beginPath(); ctx.moveTo(rx + noW, ry); ctx.lineTo(rx + noW, ry + rowH);
+          ctx.strokeStyle = "#d5dee8"; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#0f2544"; ctx.font = "bold 23px -apple-system, sans-serif";
+          ctx.fillText(`${idx + 1}.`, rx + noW / 2, ry + 34);
+          ctx.fillStyle = "#64748b"; ctx.font = "bold 11px -apple-system, sans-serif";
+          ctx.fillText("DERS", rx + noW / 2, ry + 54);
+          ctx.textAlign = "left";
+          const dtMain = isoToTr(d.ders_tarihi);
+          ctx.fillStyle = "#0f172a"; ctx.font = "bold 19px -apple-system, sans-serif";
+          ctx.fillText(dtMain, rx + noW + 20, ry + 33);
+          const dtW = ctx.measureText(dtMain).width;
+          const saat = String(d.baslangic_saati).slice(0, 5);
+          const dpMi = isDisParkurSaat(saat) || d.ders_tipi === "Dış Parkur";
+          let badgeLbl = "", bBg = "", bFg = "";
+          if (idx === 0) { badgeLbl = "İlk Ders"; bBg = "#fee2e2"; bFg = "#b91c1c"; }
+          else if (idx === sorted.length - 1 && sorted.length >= hedef) { badgeLbl = "Son Ders"; bBg = "#dcfce7"; bFg = "#166534"; }
+          else if (dpMi) { badgeLbl = "Dış Parkur"; bBg = "#e0f2fe"; bFg = "#0369a1"; }
+          if (badgeLbl) {
+            const bx = rx + noW + 30 + dtW;
+            _canvasRoundRect(ctx, bx, ry + 15, 76, 22, 10);
+            ctx.fillStyle = bBg; ctx.fill();
+            ctx.textAlign = "center";
+            ctx.fillStyle = bFg; ctx.font = "bold 11px -apple-system, sans-serif";
+            ctx.fillText(badgeLbl, bx + 38, ry + 30);
+            ctx.textAlign = "left";
+          }
+          ctx.fillStyle = "#64748b"; ctx.font = "13.5px -apple-system, sans-serif";
+          ctx.fillText(gunAdi(d.ders_tarihi), rx + noW + 20, ry + 55);
+          // Time
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#0f2544"; ctx.font = "bold 21px -apple-system, sans-serif";
+          ctx.fillText(saat, rx + rw - 245, ry + 34);
+          ctx.fillStyle = "#64748b"; ctx.font = "12px -apple-system, sans-serif";
+          ctx.fillText(`${saat} – ${_saatBitis(saat)}`, rx + rw - 245, ry + 54);
+          // Bike box (model over smaller plate)
+          const mb = adayDersMotorBilgisi(d);
+          const mx = rx + rw - 152, mw = 132, mh = 44;
+          _canvasRoundRect(ctx, mx, ry + rowH / 2 - mh / 2, mw, mh, 8);
+          ctx.fillStyle = "#f8fafc"; ctx.fill();
+          ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1; ctx.stroke();
+          ctx.fillStyle = "#0f2544"; ctx.font = "bold 13.5px -apple-system, sans-serif";
+          ctx.fillText(markaModelAyir(mb.model) || "-", mx + mw / 2, ry + rowH / 2 - 4);
+          ctx.fillStyle = "#64748b"; ctx.font = "bold 10.5px -apple-system, sans-serif";
+          ctx.fillText(mb.plaka || "-", mx + mw / 2, ry + rowH / 2 + 12);
+          ctx.textAlign = "left";
+          ry += rowH + rowGap;
+        });
+      }
+      // Note box (WITHOUT "Değişiklik durumunda önceden bilgi veriniz.")
+      const ny = pad + cardH - footH - 14 - noteH;
+      _canvasRoundRect(ctx, pad + 28, ny, cardW - 56, noteH, 12);
+      ctx.fillStyle = "#fffbeb"; ctx.fill();
+      ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#92400e"; ctx.font = "bold 14.5px -apple-system, sans-serif";
+      ctx.fillText("Lütfen ders saatinizden 10 dakika önce piste hazır olunuz.", pad + cardW / 2, ny + 33);
+      ctx.textAlign = "left";
+      // Footer
+      const fy = pad + cardH - footH;
+      ctx.fillStyle = "#f8fafc"; ctx.fillRect(pad, fy, cardW, footH);
+      ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(pad, fy); ctx.lineTo(pad + cardW, fy); ctx.stroke();
+      ctx.fillStyle = "#64748b"; ctx.font = "13.5px -apple-system, sans-serif";
+      ctx.fillText(`Mavi Okyanus Sürücü Kursu • ${state.ayarlar.egitmen_adi || "Uğurcan YİĞİT"}`, pad + 34, fy + 32);
+      ctx.textAlign = "right";
+      ctx.fillText("Başarılar dileriz!", pad + cardW - 34, fy + 32);
+      ctx.textAlign = "left";
+      ctx.restore();
+      return c;
+    }
+
+    window.kursaProgramPaylasModal = (seciliTarih = "") => {
+      const tarih = seciliTarih || state.seciliTakvimTarihi || bugunISO();
+      const aktif = state.dersler.filter(d => d.durum !== "İPTAL EDİLDİ");
+      const aylar = [...new Set(aktif.map(d => String(d.ders_tarihi || "").slice(0, 7)).filter(Boolean))].sort();
+      const ayLabel = (ym) => {
+        const [y, m] = ym.split("-");
+        const adlar = ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+        return `${adlar[Number(m)] || m} ${y}`;
+      };
+      $("genelModalBaslik").textContent = "Kursa Program Gönder (PNG Fotoğraf)";
+      $("genelModalGovde").innerHTML = `
+        <div class="sub" style="margin-bottom:12px;">Excel/PDF hatası olmadan doğrudan yüksek çözünürlüklü tek PNG fotoğraf olarak WhatsApp'a gider:</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button type="button" class="btn btn-amber" onclick="modalKapat('genelModal');gunlukProgramPngPaylas('${tarih}')">📅 Günlük (${isoToTr(tarih)})</button>
+          ${aylar.map(ym => `<button type="button" class="btn btn-blue" onclick="modalKapat('genelModal');aylikProgramPngPaylas('${ym}')">🗓️ Sadece ${escHtml(ayLabel(ym))}</button>`).join("")}
+          <button type="button" class="btn btn-green" onclick="modalKapat('genelModal');aylikProgramPngPaylas('TUMU')">📋 Tümü / Toplam Adaylar (Tek Görsel)</button>
+        </div>
+      `;
+      modalAc("genelModal");
+    };
+    window.aylikProgramPngPaylas = async (kapsam) => {
+      const aktif = state.dersler.filter(d => d.durum !== "İPTAL EDİLDİ").sort(dersSaatKarsilastir);
+      const secili = kapsam === "TUMU" ? aktif : aktif.filter(d => String(d.ders_tarihi || "").slice(0, 7) === kapsam);
+      if (!secili.length) return toast("Seçilen dönem için planlanmış ders bulunmuyor.");
+      const adlar = ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+      const baslik = kapsam === "TUMU"
+        ? "Tüm Aktif Ders Programı"
+        : `${adlar[Number(kapsam.split("-")[1])] || ""} ${kapsam.split("-")[0]} Programı`;
+      const canvas = pngAylikTopluProgramCiz(baslik, secili);
+      await _canvasPaylasPng(canvas, `program-${kapsam.toLowerCase()}.png`);
+    };
     $("btnPngIndir").onclick = () => {
       const c = $("excelCanvas");
       const a = document.createElement("a");
@@ -4344,7 +5203,13 @@
         if (sd !== 0) return sd;
         return motorKullanimSayisi(a.id) - motorKullanimSayisi(b.id);
       });
-      $("motorListe").innerHTML = sirali.length ? sirali.map(m => {
+      const bakimUyari = yaklasanBakimUyarilari();
+      const bakimUyariHtml = bakimUyari.length ? `
+        <div class="card" style="padding:10px 12px;margin-bottom:10px;border:1px solid rgba(245,158,11,0.5);background:rgba(245,158,11,0.12);">
+          <div style="font-size:12.5px;font-weight:800;color:#fde68a;">🔔 Yaklaşan Bakım / Muayene / Sigorta (${bakimUyari.length})</div>
+          ${bakimUyari.slice(0, 4).map(u => `<div class="sub" style="font-size:11.5px;margin-top:3px;">• <b>${escHtml(u.motorAd)}</b> — ${escHtml(u.tip)}: ${escHtml(isoToTr(u.tarih))} (${u.kalanGun < 0 ? `${Math.abs(u.kalanGun)} gün geçti` : u.kalanGun === 0 ? "Bugün" : `${u.kalanGun} gün kaldı`})</div>`).join("")}
+        </div>` : "";
+      $("motorListe").innerHTML = bakimUyariHtml + (sirali.length ? sirali.map(m => {
         const ms = motorSinifi(m);
         const kullanim = motorKullanimSayisi(m.id);
         const pasifMi = m.durum === "Pasif" || m.durum === "Bakimda";
@@ -4360,6 +5225,7 @@
               <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;">
                 <span class="tag ${pasifMi ? "tag-warn" : "tag-ok"}">${escHtml(m.durum || "Aktif")}</span>
                 <button type="button" class="btn btn-sm" onclick="motorDuzenleModal('${m.id}')">✏️ Düzenle</button>
+                <button type="button" class="btn btn-sm" onclick="motorBakimModalAc('${m.id}')">📅 Tarihler</button>
                 ${m.durum === "Bakimda"
                   ? `<button type="button" class="btn btn-sm btn-amber" onclick="bakimKurtarmaModalAc('${m.id}')">🔄 Kurtarma Sihirbazı</button>
                      <button type="button" class="btn btn-sm btn-green" onclick="motorBakimBitir('${m.id}')">✅ Bakımı Bitir</button>`
@@ -4369,7 +5235,7 @@
               </div>
             </div>
           </div>`;
-      }).join("") : `<div class="sub">Henüz motosiklet eklenmemiş.</div>`;
+      }).join("") : `<div class="sub">Henüz motosiklet eklenmemiş.</div>`);
     }
     $("btnMotorKaydet").onclick = async () => {
       if (!state.user) return;
@@ -5010,7 +5876,7 @@
       box.classList.remove("hidden");
     }
     function renderAdaylar() {
-      ["Aktif", "Pasif", "Gecmis", "Sinav", "Eksik"].forEach(k => {
+      ["Aktif", "Kalanlar", "Gecenler", "Ilkders", "Eksikli", "Sinavyakin", "Pasif", "Gecmis", "Sinav", "Eksik"].forEach(k => {
         const el = $("flt" + k);
         if (el) el.classList.toggle("btn-active", state.adayFiltre === k.toLowerCase());
       });
@@ -5019,7 +5885,18 @@
       const q = trAramaNorm(qRaw);
       let list = state.adaylar.filter(a => {
         const tur = adayDurumTuru(a);
-        if (state.adayFiltre === "aktif") return tur === "aktif";
+        if (state.adayFiltre === "aktif") return tur === "aktif" && !adayKaldiMi(a);
+        if (state.adayFiltre === "kalanlar") return adayKaldiMi(a);
+        if (state.adayFiltre === "gecenler") return tur === "gecmis" && !adayKaldiMi(a);
+        if (state.adayFiltre === "ilkders") {
+          const cnt = state.dersler.filter(d => String(d.aday_id) === String(a.id) && d.durum !== "İPTAL EDİLDİ").length;
+          return tur === "aktif" && cnt <= 1;
+        }
+        if (state.adayFiltre === "eksikli") return tur === "aktif" && adayBeceriBilgisi(a).fail.length > 0;
+        if (state.adayFiltre === "sinavyakin") {
+          const st = adaySinavTarihi(a);
+          return tur === "aktif" && st && gunFarki(bugunISO(), st) >= 0 && gunFarki(bugunISO(), st) <= 7;
+        }
         if (state.adayFiltre === "pasif") return tur === "pasif";
         if (state.adayFiltre === "gecmis") return tur === "gecmis";
         if (state.adayFiltre === "sinav") {
@@ -5067,43 +5944,74 @@
       // Fill motor dropdown sorted by least-used first
       motorSecenekleriDoldur("aMotor", "A2", $("aMotor")?.value || "");
 
-      $("adayKartlari").innerHTML = list.length ? `<div class="aday-grid">${list.map(a => {
+      const adayKartRenderHtml = (a) => {
         const eksik = adayEksikMi(a);
         const tamam = state.dersler.filter(d => String(d.aday_id) === String(a.id) && d.durum === "GELDİ").length;
         const planliSayi = state.dersler.filter(d => String(d.aday_id) === String(a.id) && d.durum !== "İPTAL EDİLDİ").length;
         const m = adaySabitMotorBul(a.id);
+        const sinavaHazir = adaySinavaHazirMi(a);
+        const becFail = adayBeceriBilgisi(a).fail;
+        const telHref = String(a.telefon || "").replace(/[^0-9+]/g, "");
         const sinavStr = adaySinavTarihi(a)
           ? `${isoToTr(adaySinavTarihi(a))}`
           : `${isoToTr(mebTahminiSinavTarihi(adayKayitTarihi(a)))}`;
         return `
-          <div class="aday-box-card ${eksik.length || planliSayi === 0 ? "missing" : ""}"
+          <div class="aday-box-card ${eksik.length || planliSayi === 0 ? "missing" : ""}" data-sinava-hazir="${sinavaHazir ? "1" : "0"}"
                onclick="adayProfilineGit('${a.id}')"
                ontouchstart="adayBasiliTutBaslat('${a.id}')" ontouchend="adayBasiliTutBitir()" ontouchmove="adayBasiliTutBitir()"
                onmousedown="adayBasiliTutBaslat('${a.id}')" onmouseup="adayBasiliTutBitir()" onmouseleave="adayBasiliTutBitir()">
             <button type="button" class="aday-box-del" onclick="event.stopPropagation(); adayKaliciSil('${a.id}')">Sil</button>
             <div class="aday-box-avatar">${avatarHtml(a)}</div>
             <div style="font-weight:800;font-size:13.5px;line-height:1.2;word-break:break-word;">${escHtml(a.ad_soyad)}</div><div class="sub" style="font-size:10px;color:#94a3b8;">No: ${escHtml(adayNoGetir(a))}</div>
-            <div class="row" style="justify-content:center;gap:4px;">
+            <div class="row" style="justify-content:center;gap:4px;flex-wrap:wrap;">
               <span class="tag tag-warn" style="font-size:10.5px;">${escHtml(adaySinifKodu(a.id))}</span>
               <span class="tag" style="font-size:10.5px;">${tamam}/7</span>
+              ${sinavaHazir ? `<span class="tag tag-ok" style="font-size:9.5px;">✅ Hazır</span>` : ""}
+              ${becFail.length ? `<span class="tag" style="font-size:9.5px;background:rgba(239,68,68,0.2);border-color:rgba(239,68,68,0.45);color:#fca5a5;">${becFail.length} Eksik</span>` : ""}
             </div>
             <div class="sub" style="font-size:11px;font-weight:700;color:#cbd5e1;">${escHtml(motorKisaEtiket(m))}</div>
             ${planliSayi === 0 ? `<div class="sub" style="font-size:11px;font-weight:700;color:#fca5a5;">Ders Atanmadı</div>` : ""}
             <div class="sub" style="font-size:10.5px;">Sınav: ${sinavStr}</div>
             ${eksik.length ? `<div class="sub" style="color:#fca5a5;font-size:10.5px;">Eksik: ${escHtml(eksik.join(", "))}</div>` : ""}
+            ${telHref ? `<a href="tel:${escHtml(telHref)}" onclick="event.stopPropagation();" class="btn btn-sm" style="margin-top:6px;padding:4px 10px;font-size:11px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">📞 Ara</a>` : ""}
           </div>`;
-      }).join("")}</div>` : `<div class="card sub">Bu filtrede aday bulunmuyor.</div>`;
+      };
+      if (!list.length) {
+        $("adayKartlari").innerHTML = `<div class="card sub">Bu filtrede aday bulunmuyor.</div>`;
+      } else if (state.adayFiltre === "gecenler") {
+        const gruplar = new Map();
+        list.forEach(a => {
+          const st = adaySinavTarihi(a) || "Belirsiz";
+          if (!gruplar.has(st)) gruplar.set(st, []);
+          gruplar.get(st).push(a);
+        });
+        const anahtarlar = [...gruplar.keys()].sort().reverse();
+        $("adayKartlari").innerHTML = anahtarlar.map((st, idx) => {
+          const gList = gruplar.get(st);
+          const baslik = st === "Belirsiz" ? "Sınav Tarihi Belirsiz" : `${uzunTarihTr(st)} Sınavı`;
+          return `
+            <details ${idx === 0 ? "open" : ""} style="margin-bottom:10px;border:1px solid rgba(148,163,184,0.28);border-radius:14px;padding:8px;background:rgba(15,23,42,0.55);">
+              <summary style="cursor:pointer;font-weight:800;font-size:13.5px;color:#e2e8f0;padding:4px 6px;">${escHtml(baslik)} (${gList.length} aday)</summary>
+              <div class="aday-grid" style="margin-top:8px;">${gList.map(adayKartRenderHtml).join("")}</div>
+            </details>`;
+        }).join("");
+      } else {
+        $("adayKartlari").innerHTML = `<div class="aday-grid">${list.map(adayKartRenderHtml).join("")}</div>`;
+      }
     }
 
     $("btnAdayEkleAc").onclick = () => {
       $("adayEkleKutusu").classList.remove("hidden");
       const bIso = bugunISO();
-      $("aBasTarih").value = bIso;
-      if ($("aSinavTarih")) $("aSinavTarih").value = mebTahminiSinavTarihi(bIso);
-      state.aSaatler = [];
+      const son = v26AyarGet().sonAyarHatirla !== false ? sonKayitAyarGet() : {};
+      $("aBasTarih").value = son.basTarih || bIso;
+      if ($("aSinavTarih")) $("aSinavTarih").value = son.sinavTarih || mebTahminiSinavTarihi($("aBasTarih").value);
+      if (Array.isArray(son.gunler) && son.gunler.length) state.aGunler = [...son.gunler];
+      state.aSaatler = Array.isArray(son.saatler) ? [...son.saatler] : [];
+      if ($("aSeviye") && son.seviye) $("aSeviye").value = son.seviye;
       renderGunChips("aGunPills", state.aGunler, "toggleAGun");
       renderSaatChips("aSaatPills", state.aSaatler, "toggleASaat");
-      motorSecenekleriDoldur("aMotor", "A2", "");
+      motorSecenekleriDoldur("aMotor", "A2", son.motorId || "");
       ehliyetESinavSenkron("aMevcutEhliyet", "aESinavDurum");
     };
     
@@ -5238,6 +6146,24 @@
     $("btnAdayKaydet").onclick = () => yeniAdayKaydet(true);
     if ($("btnAdayManuelKaydet")) $("btnAdayManuelKaydet").onclick = () => yeniAdayKaydet("manuel");
     $("btnAdaySadeceKaydet").onclick = () => yeniAdayKaydet(false);
+    if ($("btnAdayKaydetSonraki")) {
+      $("btnAdayKaydetSonraki").onclick = async () => {
+        const sinavKeep = $("aSinavTarih")?.value || "";
+        const kayitKeep = $("aBasTarih")?.value || "";
+        const motorKeep = $("aMotor")?.value || "";
+        const sevKeep = $("aSeviye")?.value || "";
+        sonKayitAyarSave({ seviye: sevKeep, gunler: [...(state.yeniAdayGunler || [])], saatler: [...(state.yeniAdaySaatler || [])] });
+        await yeniAdayKaydet(false);
+        if ($("adayEkleKutusu")) $("adayEkleKutusu").classList.remove("hidden");
+        if ($("aSinavTarih") && sinavKeep) $("aSinavTarih").value = sinavKeep;
+        if ($("aBasTarih") && kayitKeep) $("aBasTarih").value = kayitKeep;
+        if ($("aMotor") && motorKeep) $("aMotor").value = motorKeep;
+        if ($("aSeviye") && sevKeep) $("aSeviye").value = sevKeep;
+        if ($("aAdSoyad")) { $("aAdSoyad").value = ""; $("aAdSoyad").focus(); }
+        if ($("aTelefon")) $("aTelefon").value = "";
+        toast("Kaydedildi! Sonraki adayı girebilirsiniz.");
+      };
+    }
     $("adayAra").oninput = renderAdaylar;
 
     window.adayProfilineGit = (adayId) => {
@@ -5248,6 +6174,173 @@
       $("adayProfilBolumu").classList.remove("hidden");
       renderProfil(adayId);
     };
+
+    // === V26 UI ACTIONS ===
+    window.adayKaldiIsaretle = async (adayId) => {
+      const a = adayBul(adayId);
+      if (!a) return;
+      await adayNotlarGuncelleVeKaydet(a, { kaldi: true });
+      toast(`${a.ad_soyad} → Kalanlar listesine eklendi.`);
+      if (typeof renderAdaylar === "function") renderAdaylar();
+      if (typeof renderProfil === "function" && state.seciliAdayId === a.id) renderProfil(a.id);
+    };
+    window.adayGectiHizliIsaretle = async (adayId) => {
+      const a = adayBul(adayId);
+      if (!a) return;
+      await adayNotlarGuncelleVeKaydet(a, { kaldi: false });
+      const eh = mevcutEhliyetBilgisi(a.notlar);
+      a.durum = "Gecmis";
+      a.notlar = notBirlestir(eh.sinif, eh.eGecti ? "GECTI" : "GECMEDI", a.notlar, eh.fotoUrl, eh.gunler, false, eh.kayitTarihi, eh.sinavTarihi, false, eh.adayNo, "GECTI", eh.saatler, { kaldi: false });
+      if (state.user && sb) {
+        try { await sb.from("adaylar").update({ durum: "Gecmis", notlar: a.notlar }).eq("id", a.id); } catch (_e) {}
+      }
+      if (state.user) saveLocalDataCache(state.user.id);
+      toast(`${a.ad_soyad} → Geçenler sekmesine taşındı! 🏆`);
+      if (typeof renderAdaylar === "function") renderAdaylar();
+    };
+    window.sinavGunuModalAc = () => {
+      const seciliTarih = state.seciliTakvimTarihi || bugunISO();
+      const liste = (state.adaylar || []).filter(a => {
+        const st = adaySinavTarihi(a);
+        return st === seciliTarih || (!st && false);
+      });
+      const gruplar = {};
+      liste.forEach(a => {
+        const m = adaySabitMotorBul(a.id);
+        const key = m ? `${markaModelAyir(m.model)} (${m.plaka})` : "Motorsuz";
+        if (!gruplar[key]) gruplar[key] = [];
+        gruplar[key].push(a);
+      });
+      $("genelModalBaslik").textContent = `🏁 Sınav Günü — ${isoToTr(seciliTarih)}`;
+      $("genelModalGovde").innerHTML = liste.length
+        ? Object.entries(gruplar).map(([motor, arr]) => `
+            <div style="margin-bottom:10px;">
+              <div class="sub" style="font-weight:700;margin-bottom:6px;color:var(--amber);">${escHtml(motor)} (${arr.length} aday)</div>
+              ${arr.map(a => `
+                <div class="list-item" style="margin-bottom:6px;">
+                  <div>
+                    <strong>${escHtml(a.ad_soyad)}</strong>
+                    <div class="sub">${escHtml(adaySinifKodu(a.id))} ${adaySinavaHazirMi(a) ? "• ✅ Sınava Hazır" : ""}</div>
+                  </div>
+                  <div class="row" style="gap:6px;">
+                    <button type="button" class="btn btn-sm btn-green" onclick="adayGectiHizliIsaretle('${a.id}');sinavGunuModalAc()">Geçti</button>
+                    <button type="button" class="btn btn-sm btn-red" onclick="adayKaldiIsaretle('${a.id}');sinavGunuModalAc()">Kaldı</button>
+                  </div>
+                </div>`).join("")}
+            </div>`).join("")
+        : `<div class="sub">Seçili tarihte (${isoToTr(seciliTarih)}) sınavı olan aday bulunmuyor. Takvim'den sınav tarihini seçip tekrar açabilirsiniz.</div>`;
+      modalAc("genelModal");
+    };
+    window.maasOdemeDurumToggle = (ym) => {
+      const m = maasOdemeDurumMap();
+      const cur = m[ym];
+      if (cur && cur.durum === "ODENDI") {
+        m[ym] = { durum: "BEKLIYOR", tarih: "" };
+      } else {
+        m[ym] = { durum: "ODENDI", tarih: bugunISO() };
+      }
+      saveLocal("moto_maas_odeme_v26", m);
+      toast(m[ym].durum === "ODENDI" ? `${ym} ödemesi "Ödendi" olarak işaretlendi.` : `${ym} ödemesi "Bekliyor" olarak güncellendi.`);
+      if (typeof renderRaporlar === "function") renderRaporlar();
+    };
+    window.motorBakimModalAc = (motorId) => {
+      const m = state.motosikletler.find(x => String(x.id) === String(motorId));
+      if (!m) return;
+      const bm = motorBakimMap()[String(m.id)] || {};
+      $("genelModalBaslik").textContent = `🔧 Bakım & Muayene — ${m.plaka}`;
+      $("genelModalGovde").innerHTML = `
+        <div class="sub" style="margin-bottom:10px;">Tarihler yaklaşınca (15 gün kala) uyarı verilir:</div>
+        <div class="grid-2">
+          <div><label>Yağ Değişimi</label><input type="date" id="bmYag" value="${escHtml(bm.yag || "")}" /></div>
+          <div><label>Zincir Bakımı</label><input type="date" id="bmZincir" value="${escHtml(bm.zincir || "")}" /></div>
+          <div><label>Sigorta Bitiş</label><input type="date" id="bmSigorta" value="${escHtml(bm.sigorta || "")}" /></div>
+          <div><label>Muayene Bitiş</label><input type="date" id="bmMuayene" value="${escHtml(bm.muayene || "")}" /></div>
+        </div>
+        <button type="button" class="btn btn-amber" style="width:100%;margin-top:12px;" onclick="motorBakimKaydet('${m.id}')">Kaydet</button>
+      `;
+      modalAc("genelModal");
+    };
+    window.motorBakimKaydet = (motorId) => {
+      const bm = motorBakimMap();
+      bm[String(motorId)] = {
+        yag: $("bmYag")?.value || "",
+        zincir: $("bmZincir")?.value || "",
+        sigorta: $("bmSigorta")?.value || "",
+        muayene: $("bmMuayene")?.value || "",
+      };
+      saveLocal("moto_motor_bakim_v26", bm);
+      modalKapat("genelModal");
+      toast("Bakım & muayene tarihleri kaydedildi.");
+      if (typeof renderMotorlar === "function") renderMotorlar();
+    };
+    window.tamYedekIndir = () => {
+      const paket = {
+        tarih: new Date().toISOString(),
+        adaylar: state.adaylar,
+        dersler: state.dersler,
+        motosikletler: state.motosikletler,
+        v26_ayar: v26AyarGet(),
+        ogrendi: JSON.parse(localStorage.getItem("moto_ogrendi_v26") || "{}"),
+        beceri: JSON.parse(localStorage.getItem("moto_beceri_v26") || "{}"),
+        grup: JSON.parse(localStorage.getItem("moto_grup_v26") || "{}"),
+        maas_odeme: maasOdemeDurumMap(),
+        motor_bakim: motorBakimMap(),
+      };
+      const blob = new Blob([JSON.stringify(paket, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `motosiklet-derslerim-yedek-${bugunISO()}.json`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      toast("Tam yedek (JSON) indirildi.");
+    };
+    window.tamYedekYukleAc = () => {
+      const inp = document.createElement("input");
+      inp.type = "file"; inp.accept = "application/json,.json";
+      inp.onchange = async () => {
+        const file = inp.files && inp.files[0];
+        if (!file) return;
+        try {
+          const data = JSON.parse(await file.text());
+          if (data.v26_ayar) saveLocal("moto_v26_ayar", data.v26_ayar);
+          if (data.ogrendi) saveLocal("moto_ogrendi_v26", data.ogrendi);
+          if (data.beceri) saveLocal("moto_beceri_v26", data.beceri);
+          if (data.grup) saveLocal("moto_grup_v26", data.grup);
+          if (data.maas_odeme) saveLocal("moto_maas_odeme_v26", data.maas_odeme);
+          if (data.motor_bakim) saveLocal("moto_motor_bakim_v26", data.motor_bakim);
+          toast("Yedek ayar ve beceri verileri geri yüklendi!");
+          if (typeof renderAdaylar === "function") renderAdaylar();
+          if (typeof renderMotorlar === "function") renderMotorlar();
+        } catch (_e) {
+          toast("Yedek dosyası okunamadı.");
+        }
+      };
+      inp.click();
+    };
+    window.renderProfilBeceriler = (aday) => {
+      const box = $("pBeceriIcerik");
+      const rozet = $("pSinavaHazirRozet");
+      if (!box || !aday) return;
+      const b = adayBeceriBilgisi(aday);
+      const hazir = adaySinavaHazirMi(aday);
+      if (rozet) rozet.innerHTML = hazir ? `<span class="tag tag-ok">✅ Sınava Hazır</span>` : `<span class="sub">${b.ok.length}/${ADAY_BECERILER.length} Başarılı</span>`;
+      const notMarked = ADAY_BECERILER.filter(x => !b.fail.includes(x) && !b.ok.includes(x));
+      box.innerHTML = `
+        <div style="margin-bottom:10px;">
+          <div class="sub" style="font-weight:700;color:#fca5a5;margin-bottom:6px;">Başarısız (${b.fail.length}) — Düzeltilince dokun → Başarılı'ya taşınır</div>
+          <div class="days-wrap">${b.fail.length ? b.fail.map(s => `<button type="button" class="day-chip" style="border-color:#ef4444;color:#fecaca;background:rgba(239,68,68,0.16);" onclick="adayBeceriIsaretle('${aday.id}','${s}','ok')">✕ ${escHtml(s)}</button>`).join("") : `<span class="sub">Açık başarısız madde yok.</span>`}</div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <div class="sub" style="font-weight:700;color:#86efac;margin-bottom:6px;">Başarılı (${b.ok.length}) — Geri almak için dokun</div>
+          <div class="days-wrap">${b.ok.length ? b.ok.map(s => `<button type="button" class="day-chip" style="border-color:#22c55e;color:#bbf7d0;background:rgba(34,197,94,0.16);" onclick="adayBeceriIsaretle('${aday.id}','${s}','fail')">✓ ${escHtml(s)}</button>`).join("") : `<span class="sub">Henüz işaretlenmedi.</span>`}</div>
+        </div>
+        ${notMarked.length ? `<div>
+          <div class="sub" style="font-weight:700;margin-bottom:6px;">İşaretlemek için dokun (Başarısız olarak ekler):</div>
+          <div class="days-wrap">${notMarked.map(s => `<button type="button" class="day-chip" onclick="adayBeceriIsaretle('${aday.id}','${s}','fail')">+ ${escHtml(s)}</button>`).join("")}</div>
+        </div>` : ""}
+      `;
+    };
+    // === /V26 UI ACTIONS ===
+
     function renderProfil(adayId) {
       const a = adayBul(adayId);
       if (!a) return;
@@ -5280,6 +6373,19 @@
           </div>
         </div>
       `;
+      if (typeof renderProfilBeceriler === "function") renderProfilBeceriler(a);
+      const _ogBtn = $("btnProfilOgrendi");
+      if (_ogBtn) {
+        const showOg = bilmeyenMi(a);
+        _ogBtn.classList.toggle("hidden", !showOg);
+        _ogBtn.textContent = adayOgrendiMi(a) ? "↩ Tekrar Bilmiyor Yap" : "✓ İlk Derste Öğrendi";
+      }
+      const _grpSel = $("pGrupPartner");
+      if (_grpSel) {
+        const curP = adayGrupPartnerId(a);
+        const diger = (state.adaylar || []).filter(x => String(x.id) !== String(a.id) && adayDurumTuru(x) === "aktif");
+        _grpSel.innerHTML = `<option value="">Bağlı aday yok</option>` + diger.map(x => `<option value="${escHtml(x.id)}" ${String(x.id) === curP ? "selected" : ""}>${escHtml(x.ad_soyad)} (${escHtml(adaySinifKodu(x.id))})</option>`).join("");
+      }
       if ($("btnProfilBeklet")) $("btnProfilBeklet").textContent = eh.beklet ? "▶ Beklemeden Çıkar" : "⏸️ Beklet";
       $("pTelLink").href = a.telefon ? `tel:${a.telefon}` : "#";
       $("pAdSoyad").value = a.ad_soyad || "";
@@ -5803,20 +6909,18 @@
       }
       $("genelModal").classList.remove("hidden");
     }
-    window.adayWpProgramAc = (adayId) => {
+    window.adayWpProgramAc = async (adayId) => {
       const a = adayBul(adayId);
       if (!a) return;
       const egitmen = state.ayarlar.egitmen_adi || "Uğurcan YİĞİT";
       const parkurLink = state.ayarlar.egitim_parkuru_linki || "https://tinyurl.com/Ugur-hoca-egitim-parkuru";
       const dersler = state.dersler.filter(d => String(d.aday_id) === String(a.id) && d.durum !== "İPTAL EDİLDİ").sort(dersSaatKarsilastir);
-      const satirlar = dersler.map((d, i) => {
-        const mb = adayDersMotorBilgisi(d);
-        const telafiMi = Boolean(d.telafi) || /telafi/i.test(String(d.notlar || d.ders_turu || ""));
-        const saatStr = String(d.baslangic_saati).slice(0, 5);
-        const disMi = isDisParkurSaat(saatStr) || d.ders_tipi === "Dış Parkur";
-        return `${i + 1}. ${isoToTr(d.ders_tarihi)} | ${gunAdi(d.ders_tarihi)} | ${saatStr}${disMi ? " (Dış Parkur)" : ""} | ${mb.sinif} • ${mb.model} • [${mb.plaka}]${telafiMi ? " | Telafi Dersi" : ""}`;
-      }).join("\n\n");
-      const msg = `Merhaba ben motosiklet eğitmeniniz ${egitmen}\n\nSizinle birlikte planlamış olduğumuz ders programı aşağıdadır\n\n${satirlar || "Henüz planlanmış dersiniz bulunmamaktadır."}\n\nDers programını onaylıyorsanız "ONAYLIYORUM" yazmanız yeterlidir\n\nDers alanı bilgisi:${parkurLink}`;
+      const msg = `Merhaba, ben motosiklet eğitmeniniz ${egitmen}.\n\nSizinle planladığımız ders programı yukarıdaki görseldedir. Lütfen ders saatinizden 10 dakika önce piste hazır olunuz.\n\nDers programını onaylıyorsanız "ONAYLIYORUM" yazmanız yeterlidir.\n\nDers alanı konumu:\n${parkurLink}\n\nİyi dersler, güvenli sürüşler!`;
+      if (dersler.length && navigator.canShare) {
+        const canvas = pngAdayKisiselProgramCiz(a, dersler);
+        const ok = await _canvasPaylasPng(canvas, `ders-programi-${String(a.ad_soyad || "aday").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`, msg);
+        if (ok) return;
+      }
       wpAc(a.telefon, msg);
     };
     $("btnProfilWp").onclick = () => adayWpProgramAc(state.seciliAdayId);
@@ -6066,7 +7170,7 @@
 
         box.innerHTML = `
           <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-green" style="flex:1;" onclick="tumProgramTekExcelGonder(true)">📤 Kursa Gönder (Tek Excel)</button>
+            <button type="button" class="btn btn-green" style="flex:1;" onclick="kursaProgramPaylasModal()">📤 Kursa Gönder (PNG)</button>
             <button type="button" class="btn btn-amber" style="flex:1;" onclick="tumProgramTekExcelGonder(false)">📥 Tek Excel İndir</button>
           </div>
           <div class="sub" style="margin-bottom:10px;">Tüm aktif takvim: <b>${gunGruplari.size}</b> gün • <b>${tumAktifDersler.length}</b> ders (${tamam} tamamlanan, ${bekleyen} bekleyen)</div>
@@ -6077,7 +7181,10 @@
           <div class="participant-row"><b>Sınav Mesaisi:</b> ${k.sinavSaat.toFixed(1)} saat = <b>${fmtTL(k.sinavUcret)}</b></div>
           <div class="participant-row"><b>Normal + Sınav Toplamı:</b> ${k.toplamCalismaSaati.toFixed(1)} saat = <b>${fmtTL(k.normalVeSinavUcret)}</b></div>
           ${k.ayOzel.length ? `<div class="participant-row"><b>Özel Dersler:</b> Toplam Satış ${fmtTL(k.ozelToplamSatis)} • %30 Payın: <b>${fmtTL(k.ozelPay)}</b></div>` : ""}
-          <div class="participant-row" style="border-color:var(--amber);"><b>Toplam Aylık Hak Ediş:</b> <b style="color:var(--amber-light);font-size:17px;">${fmtTL(k.toplamHakEdis)}</b></div>
+          <div class="participant-row" style="border-color:var(--amber);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div><b>Toplam Aylık Hak Ediş:</b> <b style="color:var(--amber-light);font-size:17px;">${fmtTL(k.toplamHakEdis)}</b></div>
+            <button type="button" class="btn btn-sm ${maasOdemeDurumMap()[state.seciliMaasAyKey]?.odendi ? "btn-green" : "btn-amber"}" onclick="maasOdemeDurumToggle('${state.seciliMaasAyKey}')">${maasOdemeDurumMap()[state.seciliMaasAyKey]?.odendi ? "✅ Ödendi" : "⏳ Bekliyor"}</button>
+          </div>
           <button type="button" class="btn btn-green" style="width:100%;margin-top:8px;" onclick="maasWpGonder()">💬 Maaş Özetini WhatsApp'tan Gönder</button>
         `;
       } else {
