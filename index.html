@@ -2622,6 +2622,15 @@
         if (sinavRef && g >= sinavRef) break;
         tumIsGunleriHavuzu.push(g);
       }
+      // Eğitmen kayıt+1 gününü MANUEL olarak zaten açtıysa (dolu/açık günse), yeni boş gün açmadan önce onu kullan
+      const g1Acik = gunEkle(kayitTarihi, 1);
+      if (g1Acik >= bugun && !haftaSonuMu(g1Acik) && (!sinavRef || g1Acik < sinavRef) && baslangicAktifGunSet.has(g1Acik)) {
+        if (!tumIsGunleriHavuzu.includes(g1Acik)) tumIsGunleriHavuzu.unshift(g1Acik);
+        if (!havuzSet.has(g1Acik) && (!uygunGunSet.size || uygunGunSet.has(gunAdi(g1Acik)))) {
+          adayGunHavuzu.unshift(g1Acik);
+          havuzSet.add(g1Acik);
+        }
+      }
 
       // Havuzu kronolojik sırala (aksi halde sıkıştırılmış erken günler dizinin sonunda kalıp geriye seçimde yanlışlıkla seçilir)
       const siraliHavuz = [...adayGunHavuzu].sort();
