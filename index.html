@@ -7568,6 +7568,7 @@
     $("kapakGaleriInput").onchange = (e) => kapakDosyaSec(e.target.files?.[0]);
 
     // Modals, Menu, Undo
+    window.modalAc = (id) => $(id)?.classList.remove("hidden");
     window.modalKapat = (id) => $(id)?.classList.add("hidden");
     function menuAc() { $("menuSheet").classList.remove("hidden"); }
     window.menuKapat = () => $("menuSheet").classList.add("hidden");
