@@ -3898,10 +3898,16 @@
             iso === secili ? "selected" : "",
             haftaSonuMu(iso) ? "weekend" : "",
             cnt > 0 ? "has-lessons" : "",
-            gunBilgi.prio ? "cal-priority" : "",
+            (aktifEkleAday ? gunBilgi.doluOncelik : gunBilgi.prio) ? "cal-priority" : "",
             iso < bugun ? "past-day" : ""
           ].filter(Boolean).join(" ");
-          const _badgeHtml = aktifEkleAday ? (gunBilgi.bosStandart > 0 ? `<span class="cal-dot" style="color:#86efac;font-weight:800;">${gunBilgi.bosStandart} müs.</span>` : (cnt ? `<span class="cal-dot">${cnt}d</span>` : "")) : (cnt ? `<span class="cal-dot">${cnt}d</span>` : "");
+          const _badgeHtml = aktifEkleAday
+            ? (gunBilgi.doluOncelik
+                ? `<span class="cal-dot" style="color:#86efac;font-weight:800;">${gunBilgi.bosStandart} müs.</span>`
+                : (gunBilgi.bosStandart > 0
+                    ? `<span class="cal-dot" style="color:#94a3b8;font-weight:600;">Boş</span>`
+                    : (cnt ? `<span class="cal-dot" style="color:#f87171;">Dolu</span>` : "")))
+            : (cnt ? `<span class="cal-dot">${cnt}d</span>` : "");
           return `<button type="button" class="cal-day ${cls}" onclick="takvimGunSec('${iso}')"><span>${dNum}</span>${_badgeHtml}</button>`;
         }).join("");
         if (oncelikliGunler.length) {
@@ -3921,13 +3927,19 @@
                <div class="days-wrap">${_tSaatChips}</div>
              </div>`
           : "";
+        const _acikGunler = oncelikliGunler.filter(g => g.dolu);
+        const _legend = `<div style="display:flex;gap:12px;align-items:center;font-size:11px;color:#cbd5e1;margin-bottom:6px;">
+          <span><b style="color:#86efac;">● Yeşil</b>: Açık & Müsait</span>
+          <span><b style="color:#94a3b8;">● Boş</b>: Henüz ders yok</span>
+          <span><b style="color:#f87171;">● Dolu</b>: Uygun saat yok</span>
+        </div>`;
         const prioBarHtml = aktifEkleAday
-          ? `${_filtreBar}${oncelikliGunler.length
-              ? `<div style="font-size:11.5px;font-weight:800;color:#86efac;margin-bottom:2px;">★ ${degistirModu ? "Müsait & Öncelikli Günler" : "Uygun & Müsait Günler"} (${escHtml(aktifEkleAday.ad_soyad)}):</div>
+          ? `${_filtreBar}${_legend}${_acikGunler.length
+              ? `<div style="font-size:11.5px;font-weight:800;color:#86efac;margin-bottom:2px;">★ Açık & Müsait Günler (${escHtml(aktifEkleAday.ad_soyad)}):</div>
                  <div class="tak-prio-days-bar">
-                   ${oncelikliGunler.slice(0, 12).map(g => `<button type="button" class="tak-prio-day-chip ${g.iso === secili ? "active" : ""}" onclick="takvimGunSec('${g.iso}')">${g.dolu ? "★ " : ""}${isoToTr(g.iso).slice(0, 5)} ${gunAdi(g.iso).slice(0, 3)} (${g.bos} müs.)</button>`).join("")}
+                   ${_acikGunler.slice(0, 12).map(g => `<button type="button" class="tak-prio-day-chip ${g.iso === secili ? "active" : ""}" onclick="takvimGunSec('${g.iso}')">★ ${isoToTr(g.iso).slice(0, 5)} ${gunAdi(g.iso).slice(0, 3)} (${g.bos} müs.)</button>`).join("")}
                  </div>`
-              : `<div class="sub" style="color:#fca5a5;margin-bottom:6px;">Seçili gün/saat filtresine göre bu ay uygun müsaitlik yok.</div>`}`
+              : `<div class="sub" style="color:#cbd5e1;margin-bottom:6px;">Seçili filtrede açık gün yok; takvimdeki <b>Boş</b> günlere dokunup yeni gün açabilirsiniz.</div>`}`
           : "";
         wrap.innerHTML = `${prioBarHtml}<div class="cal-grid">${heads}${blanks}${cells}</div>`;
       } else if (state.periyot === "hafta") {
