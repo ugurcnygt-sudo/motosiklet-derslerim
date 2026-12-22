@@ -1773,12 +1773,12 @@
           <div><label>Kurs Telefonu (WP İçin)</label><input type="tel" id="ayTel" placeholder="05xx..." /></div>
           <div><label>Saatlik Ücret (TL)</label><input type="number" id="aySaatUcret" value="380" /></div>
           <div><label>Özel Ders Payı (%)</label><input type="number" id="ayOran" value="30" /></div>
-          <div><label>Normal Başlangıç Saati</label><input type="time" id="ayBas" value="16:00" /></div>
-          <div><label>Normal Son Ders Başlangıcı (21:00 Bitiş)</label><input type="time" id="ayBit" value="20:00" /></div>
+          <div><label id="lblAyBas">Beylikdüzü Başlangıç Saati</label><input type="time" id="ayBas" value="15:00" /></div>
+          <div><label id="lblAyBit">Beylikdüzü Son Ders Başlangıcı (21:00 Bitiş)</label><input type="time" id="ayBit" value="20:00" /></div>
           <div style="grid-column:1/-1;">
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
               <input type="checkbox" id="ayTatilModu" style="width:auto;" />
-              <span>Tatil ve Resmî Tatil Modu (11:00 – 21:00 Saat Aralığı)</span>
+              <span>Resmî Tatil Günlerinde Erken Saat Aç (11:00 – 21:00)</span>
             </label>
           </div>
         </div>
@@ -2835,6 +2835,7 @@
       if (typeof renderSinavGorevleri === "function") renderSinavGorevleri();
       if (typeof renderOzelDersler === "function") renderOzelDersler();
       if (typeof renderPlanlama === "function") renderPlanlama();
+      if (typeof renderAyarlar === "function") renderAyarlar();
       if (typeof bekleyenBannerGuncelle === "function") bekleyenBannerGuncelle();
     };
     function subeEtiketi(code) {
@@ -2904,6 +2905,25 @@
       saveLocal("moto_avcilar_saatler_v30", next);
       if (typeof renderAvcilarSaatSecici === "function") renderAvcilarSaatSecici();
     };
+    function avcilarAyarGet() {
+      try {
+        const obj = JSON.parse(localStorage.getItem("moto_avcilar_ayar_v46_" + uidKey()) || "null");
+        if (obj && obj.baslangic && obj.bitis) return obj;
+      } catch (_e) {}
+      return { baslangic: "10:00", bitis: "14:00" };
+    }
+    function avcilarAyarKaydet(bas, bit) {
+      const b = String(bas || "10:00").slice(0, 5);
+      const e = String(bit || "14:00").slice(0, 5);
+      saveLocal("moto_avcilar_ayar_v46", { baslangic: b, bitis: e });
+      const bh = parseInt(b.split(":")[0], 10);
+      const eh = parseInt(e.split(":")[0], 10);
+      if (!Number.isNaN(bh) && !Number.isNaN(eh) && eh > bh) {
+        const arr = [];
+        for (let h = bh; h < eh; h++) arr.push(`${String(h).padStart(2, "0")}:00`);
+        if (arr.length) saveLocal("moto_avcilar_saatler_v30", arr);
+      }
+    }
     function avcilarParkurLinkGet() {
       try {
         return String(JSON.parse(localStorage.getItem("moto_avcilar_parkur_link_v39_" + uidKey()) || '""') || "").trim();
@@ -3399,17 +3419,18 @@
       const s = String(saat || "").slice(0, 5);
       return s === "15:00" || s === "16:00";
     }
-    function calismaSaatleriTumu() {
-      const tatil = Boolean(state.ayarlar.tatil_modu);
+    function calismaSaatleriTumu(tarih = "") {
+      const resmiTatilMi = Boolean(tarih && typeof resmiTatilBul === "function" && resmiTatilBul(tarih));
+      const tatilAcik = Boolean(state.ayarlar.tatil_modu) && resmiTatilMi;
       const cfgBas = parseInt(String(state.ayarlar.normal_saat_baslangic || "15:00").split(":")[0], 10) || 15;
-      const bas = tatil ? 11 : Math.min(15, Math.max(15, cfgBas));
+      const bas = tatilAcik ? 11 : Math.min(15, Math.max(15, cfgBas));
       const bit = Math.min(20, parseInt(String(state.ayarlar.normal_saat_bitis || "20:00").split(":")[0], 10) || 20);
       const out = [];
       for (let h = bas; h <= bit; h++) out.push(`${String(h).padStart(2, "0")}:00`);
       return out;
     }
-    function otoNormalSaatler() {
-      return calismaSaatleriTumu().filter(s => !isDisParkurSaat(s));
+    function otoNormalSaatler(tarih = "") {
+      return calismaSaatleriTumu(tarih).filter(s => !isDisParkurSaat(s));
     }
 
     // Hourly time status (ONLY local time, NEVER auto-completes attendance)
@@ -4930,7 +4951,7 @@
           ? (state.dersler.find(d => String(d.aday_id) === String(aktifEkleAday.id) && d.asama === "A2" && d.durum !== "İPTAL EDİLDİ")?.motosiklet_id || null)
           : (sabitMA?.id || null);
         const gDers = state.dersler.filter(d => d.ders_tarihi === iso && d.durum !== "İPTAL EDİLDİ");
-        const saatKontrolList = [...new Set([...otoNormalSaatler(), ...DIS_PARKUR_SAATLER])].sort();
+        const saatKontrolList = [...new Set([...otoNormalSaatler(iso), ...DIS_PARKUR_SAATLER])].sort();
         let bosStandart = 0;
         for (const s of saatKontrolList) {
           if (aktifUygunSaatSet.size && !aktifUygunSaatSet.has(s)) continue;
@@ -4960,7 +4981,7 @@
           const cnt = state.dersler.filter(d => d.ders_tarihi === iso && d.durum !== "İPTAL EDİLDİ" && dersSubeGosterilirMi(d)).length;
           const gunBilgi = aktifEkleAday
             ? adayGunMusaitlik(iso)
-            : { prio: (cnt > 0 && cnt < (otoNormalSaatler().length * MAKS_OTO_SAAT_ADAY) && !haftaSonuMu(iso) && iso >= bugun), bosStandart: 0 };
+            : { prio: (cnt > 0 && cnt < (otoNormalSaatler(iso).length * MAKS_OTO_SAAT_ADAY) && !haftaSonuMu(iso) && iso >= bugun), bosStandart: 0 };
           if (aktifEkleAday && gunBilgi.prio) oncelikliGunler.push({ iso, bos: gunBilgi.bosStandart, dolu: Boolean(gunBilgi.doluOncelik) });
           const cls = [
             iso === bugun ? "today" : "",
@@ -5046,7 +5067,7 @@
         const tercihMotorId = (sinif === "A" && dersNo <= 3)
           ? (state.dersler.find(d => String(d.aday_id) === String(ekleAday.id) && d.asama === "A2" && d.durum !== "İPTAL EDİLDİ")?.motosiklet_id || null)
           : (sabitM?.id || null);
-        const saatHavuzu = [...new Set([...otoNormalSaatler(), ...DIS_PARKUR_SAATLER])];
+        const saatHavuzu = [...new Set([...otoNormalSaatler(secili), ...DIS_PARKUR_SAATLER])];
         const ekleBilmeyen1 = bilmeyenMi(ekleAday) && dersNo <= 2;
         const ekleBilmeyenIlk3 = bilmeyenMi(ekleAday) && dersNo <= 3 && mevcutDersSay < 7;
         const saatSecenekleri = saatHavuzu.map(s => {
@@ -8695,8 +8716,12 @@
       $("ayTel").value = state.ayarlar.kurs_telefon || "";
       $("aySaatUcret").value = state.ayarlar.normal_ders_ucreti ?? 380;
       $("ayOran").value = state.ayarlar.ozel_ders_egitmen_payi ?? 30;
-      $("ayBas").value = state.ayarlar.normal_saat_baslangic || "16:00";
-      $("ayBit").value = state.ayarlar.normal_saat_bitis || "20:00";
+      const _avcMod = (state.aktifSube || aktifSubeGet()) === "AVCILAR";
+      const _avcA = avcilarAyarGet();
+      if ($("lblAyBas")) $("lblAyBas").textContent = _avcMod ? "Avcılar Başlangıç Saati" : "Beylikdüzü Başlangıç Saati";
+      if ($("lblAyBit")) $("lblAyBit").textContent = _avcMod ? "Avcılar Bitiş Saati" : "Beylikdüzü Son Ders Başlangıcı (21:00 Bitiş)";
+      $("ayBas").value = _avcMod ? (_avcA.baslangic || "10:00") : (state.ayarlar.normal_saat_baslangic || "15:00");
+      $("ayBit").value = _avcMod ? (_avcA.bitis || "14:00") : (state.ayarlar.normal_saat_bitis || "20:00");
       $("ayTatilModu").checked = Boolean(state.ayarlar.tatil_modu);
       $("ayIcParkurMaps").value = state.ayarlar.ic_parkur_maps || "";
       $("ayDisParkurMaps").value = state.ayarlar.dis_parkur_maps || "";
@@ -8712,14 +8737,23 @@
       try { localStorage.setItem("moto_tatil_" + uidKey(), state.ayarlar.tatil_modu ? "1" : "0"); } catch (_e) {}
       state.ayarlar.ic_parkur_maps = ($("ayIcParkurMaps").value || "").trim();
       state.ayarlar.dis_parkur_maps = ($("ayDisParkurMaps").value || "").trim();
+      const _kaydetAvcilar = (state.aktifSube || aktifSubeGet()) === "AVCILAR";
+      const _girBas = $("ayBas").value || (_kaydetAvcilar ? "10:00" : "15:00");
+      const _girBit = $("ayBit").value || (_kaydetAvcilar ? "14:00" : "20:00");
+      if (_girBas >= _girBit) {
+        return toast("Başlangıç saati bitiş saatinden küçük olmalıdır.");
+      }
+      if (_kaydetAvcilar) {
+        avcilarAyarKaydet(_girBas, _girBit);
+      }
       const payload = {
         kullanici_id: state.user.id,
         egitmen_adi: ($("ayAd").value || "Uğurcan YİĞİT").trim(),
         kurs_telefon: ($("ayTel").value || "").trim() || null,
         normal_ders_ucreti: Number($("aySaatUcret").value) || 380,
         ozel_ders_egitmen_payi: Number($("ayOran").value) || 30,
-        normal_saat_baslangic: $("ayBas").value || "16:00",
-        normal_saat_bitis: $("ayBit").value || "20:00",
+        normal_saat_baslangic: _kaydetAvcilar ? (state.ayarlar.normal_saat_baslangic || "15:00") : _girBas,
+        normal_saat_bitis: _kaydetAvcilar ? (state.ayarlar.normal_saat_bitis || "20:00") : _girBit,
         yt_ic_parkur: ($("ayYtIc").value || "").trim() || null,
         yt_dis_parkur_a: ($("ayYtDisA").value || "").trim() || null,
         yt_dis_parkur_b: ($("ayYtDisB").value || "").trim() || null,
@@ -8729,14 +8763,13 @@
       if (payload.normal_ders_ucreti <= 0 || payload.ozel_ders_egitmen_payi < 0 || payload.ozel_ders_egitmen_payi > 100) {
         return toast("Geçersiz ücret veya yüzde değeri! Saatlik ücret > 0, pay %0–100 olmalıdır.");
       }
-      if (payload.normal_saat_baslangic >= payload.normal_saat_bitis) {
-        return toast("Başlangıç saati bitiş saatinden küçük olmalıdır.");
-      }
       const kritikDegisti = (
         Number(state.ayarlar.normal_ders_ucreti ?? 380) !== payload.normal_ders_ucreti ||
         Number(state.ayarlar.ozel_ders_egitmen_payi ?? 30) !== payload.ozel_ders_egitmen_payi ||
-        (state.ayarlar.normal_saat_baslangic || "16:00") !== payload.normal_saat_baslangic ||
-        (state.ayarlar.normal_saat_bitis || "20:00") !== payload.normal_saat_bitis
+        (!_kaydetAvcilar && (
+          (state.ayarlar.normal_saat_baslangic || "15:00") !== payload.normal_saat_baslangic ||
+          (state.ayarlar.normal_saat_bitis || "20:00") !== payload.normal_saat_bitis
+        ))
       );
       if (kritikDegisti && !confirm("Ücret veya çalışma saati ayarlarını değiştirmek üzeresiniz. Onaylıyor musunuz?")) return;
       const oncekiAyar = {
