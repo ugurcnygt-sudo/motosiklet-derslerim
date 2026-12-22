@@ -1488,7 +1488,7 @@
             <button type="button" class="btn btn-sm" id="fltKalanlar" onclick="adayFiltreDegistir('kalanlar')">Kalanlar</button>
             <button type="button" class="btn btn-sm" id="fltGecenler" onclick="adayFiltreDegistir('gecenler')">Geçenler</button>
             <button type="button" class="btn btn-sm" id="fltIlkders" onclick="adayFiltreDegistir('ilkders')">İlk Ders</button>
-            <button type="button" class="btn btn-sm" id="fltEksikli" onclick="adayFiltreDegistir('eksikli')">Eksikli</button>
+            <button type="button" class="btn btn-sm" id="fltEksikli" onclick="adayFiltreDegistir('eksikli')">Eksik Ders / Beceri</button>
             <button type="button" class="btn btn-sm" id="fltSinavyakin" onclick="adayFiltreDegistir('sinavyakin')">Sınava Yakın</button>
             <button type="button" class="btn btn-sm" id="fltPasif" onclick="adayFiltreDegistir('pasif')">Pasif</button>
             <button type="button" class="btn btn-sm" id="fltGecmis" onclick="adayFiltreDegistir('gecmis')">Geçmiş</button>
@@ -6815,7 +6815,10 @@
           const cnt = state.dersler.filter(d => String(d.aday_id) === String(a.id) && d.durum !== "İPTAL EDİLDİ").length;
           return tur === "aktif" && cnt <= 1;
         }
-        if (state.adayFiltre === "eksikli") return tur === "aktif" && adayBeceriBilgisi(a).fail.length > 0;
+        if (state.adayFiltre === "eksikli") {
+          const yazilanDers = state.dersler.filter(d => String(d.aday_id) === String(a.id) && d.durum !== "İPTAL EDİLDİ").length;
+          return tur === "aktif" && (yazilanDers < 7 || adayBeceriBilgisi(a).fail.length > 0);
+        }
         if (state.adayFiltre === "sinavyakin") {
           const st = adaySinavTarihi(a);
           return tur === "aktif" && st && gunFarki(bugunISO(), st) >= 0 && gunFarki(bugunISO(), st) <= 7;
@@ -6892,7 +6895,8 @@
               <span class="tag tag-warn" style="font-size:10.5px;">${escHtml(adaySinifKodu(a.id))}</span>
               <span class="tag" style="font-size:10.5px;">${tamam}/7</span>
               ${sinavaHazir ? `<span class="tag tag-ok" style="font-size:9.5px;">✅ Hazır</span>` : ""}
-              ${becFail.length ? `<span class="tag" style="font-size:9.5px;background:rgba(239,68,68,0.2);border-color:rgba(239,68,68,0.45);color:#fca5a5;">${becFail.length} Eksik</span>` : ""}
+              ${planliSayi < 7 ? `<span class="tag" style="font-size:9.5px;background:rgba(245,158,11,0.22);border-color:rgba(245,158,11,0.5);color:#fde68a;">${7 - planliSayi} Ders Eksik</span>` : ""}
+              ${becFail.length ? `<span class="tag" style="font-size:9.5px;background:rgba(239,68,68,0.2);border-color:rgba(239,68,68,0.45);color:#fca5a5;">${becFail.length} Beceri Eksik</span>` : ""}
               ${devamSay >= 2 ? `<span class="tag" style="font-size:9.5px;background:rgba(245,158,11,0.2);border-color:rgba(245,158,11,0.5);color:#fde68a;">${devamSay} Devamsızlık</span>` : ""}
               ${state.aktifSube === "TUMU" ? `<span class="tag" style="font-size:9.5px;">${escHtml(subeEtiketi(adaySube))}</span>` : ""}
             </div>
