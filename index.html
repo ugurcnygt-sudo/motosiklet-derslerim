@@ -1674,7 +1674,11 @@
           <span class="tag tag-warn" id="sgSaatUcretRozet">380 TL/Saat</span>
         </div>
         <div class="grid-2">
-          <div><label>Sınav Tarihi</label><input type="date" id="sgTarih" /></div>
+          <div>
+            <label>Sınav Tarihi (Sadece Hafta Sonu)</label>
+            <select id="sgHaftaSonuSec" onchange="sgHaftaSonuDegisti(this.value)"></select>
+            <input type="date" id="sgTarih" style="display:none;" />
+          </div>
           <div>
             <label>Görev Süresi</label>
             <select id="sgTur">
@@ -1688,7 +1692,7 @@
         </div>
         <div style="margin-top:10px;">
           <label>Sınava Girecek Adaylar (Hazır + Manuel Ekle/Çıkar)</label>
-          <div id="sgAdaySecimList" style="max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:12px;padding:8px;"></div>
+          <div id="sgAdaySecimList" style="border:1px solid var(--border);border-radius:12px;padding:8px;"></div>
         </div>
         <div id="sgCanliOzet" class="sub" style="margin:10px 0;"></div>
         <div class="grid-2" style="margin-bottom:8px;">
@@ -8480,42 +8484,52 @@
       return mp[`${sinavIso}|${adayId}`] || varsayilanSaat;
     }
     function sinavListeleriOlustur(uygunlar) {
-      // Aynı motoru kullanan adayları mümkün olduğunca AYNI hocanın 10'luk listesinde tut (çakışma önlemi)
+      // Kesin kural: aynı plaka (<=10 kişi) ASLA iki farklı listeye bölünmez; tam 10'arlı listelerde paketlenir (0 motor çakışması)
       const motorGruplari = new Map();
       for (const item of uygunlar) {
         const m = adaySabitMotorBul(item.aday.id);
         const mk = m ? (normalizePlaka(m.plaka) || String(m.id)) : `SINIF_${item.sinif}`;
         if (!motorGruplari.has(mk)) motorGruplari.set(mk, []);
-        motorGruplari.get(mk).push(item);
+        motorGruplari.get(mk).push({ ...item, motorKey: item.motorKey || mk });
       }
       const siraliGruplar = [...motorGruplari.values()].sort((ga, gb) => {
         const sa = SINAV_SINIF_SIRA[ga[0].sinif] || 9;
         const sb = SINAV_SINIF_SIRA[gb[0].sinif] || 9;
         if (sa !== sb) return sa - sb;
+        if (gb.length !== ga.length) return gb.length - ga.length;
         return String(ga[0].sinif).localeCompare(String(gb[0].sinif));
       });
       const listeler = [];
       for (const mGrup of siraliGruplar) {
         let kalan = [...mGrup];
         while (kalan.length) {
-          // Bu motorun sığacağı mevcut bir liste varsa oraya ekle
-          let hedef = listeler.find(l => l.length + kalan.length <= 10);
-          if (!hedef) hedef = listeler.find(l => l.length < 10 && l.some(x => x.motorKey === kalan[0].motorKey));
-          if (!hedef) {
-            hedef = [];
-            listeler.push(hedef);
+          if (kalan.length <= 10) {
+            // Önce tüm plakanın tek parça halinde sığacağı mevcut 10'luk listeyi bul (aynı plaka bölünmez!)
+            let hedef = listeler.find(l => l.length + kalan.length <= 10);
+            if (!hedef) {
+              hedef = [];
+              listeler.push(hedef);
+            }
+            hedef.push(...kalan);
+            kalan = [];
+          } else {
+            // Tek plaka tek başına 10'u aşıyorsa: sadece bu plaka için ayrı yeni 10'luk liste aç (başka sınıfın listesine asla sokma!)
+            const yeniListe = kalan.splice(0, 10);
+            listeler.push(yeniListe);
           }
-          const bosluk = 10 - hedef.length;
-          hedef.push(...kalan.splice(0, bosluk));
         }
       }
-      // Her liste içini tekrar sınıf (A1 → A2 → A2_OTO → A) ve isim sırasına diz
+      // Her listenin içini A1 -> A2 Manuel -> A2 Otomatik -> A ve isim sırasına diz
       return listeler.map(l => l.sort((x, y) => {
         const sa = SINAV_SINIF_SIRA[x.sinif] || 9;
         const sb = SINAV_SINIF_SIRA[y.sinif] || 9;
         if (sa !== sb) return sa - sb;
         return String(x.aday.ad_soyad || "").localeCompare(String(y.aday.ad_soyad || ""), "tr");
-      }));
+      })).sort((la, lb) => {
+        const sa = SINAV_SINIF_SIRA[la[0]?.sinif] || 9;
+        const sb = SINAV_SINIF_SIRA[lb[0]?.sinif] || 9;
+        return sa - sb;
+      });
     }
     function sinavSaatUcretiGet() {
       try {
@@ -8814,12 +8828,145 @@
       const msg = `📋 ${sinavTarihBaslikMetni(sinavIso)} Sınav Listesi — Liste ${listeIdx + 1} (${parca.length} kişi)\nŞube: ${subeEtiketi(state.aktifSube || aktifSubeGet())}\nDersleri tamamlanan ve sınava hazır adaylar\n☕ Öğle Molası: 12:15–13:00\n\n${satirli.map((r, idx) => `${idx + 1}. ${r.text}`).join("\n")}`;
       wpAc(subeKursTelefonGet(), msg);
     };
+    function sinavHaftaSonuSecenekleriUret(seciliIso = "") {
+      const bugun = bugunISO();
+      const out = [];
+      let d = bugun;
+      for (let i = 0; i < 120; i++) {
+        const wd = isoHaftaGunuIdx(d);
+        if (wd === 6 || wd === 0) out.push(d);
+        d = gunEkle(d, 1);
+      }
+      if (seciliIso && (isoHaftaGunuIdx(seciliIso) === 6 || isoHaftaGunuIdx(seciliIso) === 0) && !out.includes(seciliIso)) {
+        out.push(seciliIso);
+        out.sort();
+      }
+      return out.slice(0, 24);
+    }
+    function haftaSonunaYuvarla(iso) {
+      let d = (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)) ? iso : bugunISO();
+      while (isoHaftaGunuIdx(d) !== 6 && isoHaftaGunuIdx(d) !== 0) d = gunEkle(d, 1);
+      return d;
+    }
+    window.sgHaftaSonuDegisti = (iso) => {
+      if (!iso) return;
+      const hs = haftaSonunaYuvarla(iso);
+      if ($("sgTarih")) $("sgTarih").value = hs;
+      renderSinavGorevleri();
+    };
+    function onayliSinavMapGet() {
+      try { return JSON.parse(localStorage.getItem("moto_onayli_sinav_v58_" + uidKey()) || "{}") || {}; } catch (_e) { return {}; }
+    }
+    function onayliSinavMapSet(map) {
+      try { localStorage.setItem("moto_onayli_sinav_v58_" + uidKey(), JSON.stringify(map || {})); } catch (_e) {}
+    }
+    function sinavHaftaSonuKey(iso) {
+      const wd = isoHaftaGunuIdx(iso);
+      return wd === 0 ? gunEkle(iso, -1) : haftaSonunaYuvarla(iso);
+    }
+    window.sgSekmeDegistir = (sekme) => {
+      state.sgAktifSekme = sekme;
+      renderSinavGorevleri();
+    };
+    window.sgListeToggle = (gIdx) => {
+      if (!state.sgAcikListeler) state.sgAcikListeler = { 0: true };
+      state.sgAcikListeler[gIdx] = !state.sgAcikListeler[gIdx];
+      renderSinavGorevleri();
+    };
+    window.onayliProgramDevreyeSok = (sinavIso) => {
+      const cmtIso = sinavHaftaSonuKey(sinavIso);
+      const pazIso = gunEkle(cmtIso, 1);
+      const uygunlar = sinavUygunAdaylarHesapla(sinavIso);
+      const gruplar = sinavListeleriOlustur(uygunlar);
+      if (!gruplar.length) return toast("Devreye sokulacak hazır aday yok.");
+      const listeler = gruplar.map((grp, idx) => ({
+        gun: idx < 3 ? cmtIso : pazIso,
+        ad: `Liste ${idx + 1}`,
+        items: grp.map((x, i) => ({
+          adayId: String(x.aday.id),
+          saat: SINAV_SLOT_SAATLERI[i] || "16:00"
+        }))
+      }));
+      const map = onayliSinavMapGet();
+      map[cmtIso] = { cmtIso, pazIso, listeler, guncellendi: new Date().toISOString() };
+      onayliSinavMapSet(map);
+      state.sgAktifSekme = "onayli";
+      renderSinavGorevleri();
+      toast(`Planlı program ${listeler.length} liste olarak onaylı programa aktarıldı!`);
+    };
+    window.onayliListeEkle = (sinavIso) => {
+      const cmtIso = sinavHaftaSonuKey(sinavIso);
+      const pazIso = gunEkle(cmtIso, 1);
+      const map = onayliSinavMapGet();
+      const rec = map[cmtIso] || { cmtIso, pazIso, listeler: [] };
+      rec.listeler.push({ gun: cmtIso, ad: `Liste ${rec.listeler.length + 1}`, items: [] });
+      map[cmtIso] = rec;
+      onayliSinavMapSet(map);
+      renderSinavGorevleri();
+    };
+    window.onayliListeGunDegistir = (sinavIso, lIdx, yeniGun) => {
+      const cmtIso = sinavHaftaSonuKey(sinavIso);
+      const map = onayliSinavMapGet();
+      if (!map[cmtIso]?.listeler?.[lIdx]) return;
+      map[cmtIso].listeler[lIdx].gun = haftaSonunaYuvarla(yeniGun);
+      onayliSinavMapSet(map);
+      renderSinavGorevleri();
+    };
+    window.onayliListeAdayEkle = (sinavIso, lIdx) => {
+      const cmtIso = sinavHaftaSonuKey(sinavIso);
+      const selAday = $(`onayliAdaySec_${lIdx}`);
+      const selSaat = $(`onayliSaatSec_${lIdx}`);
+      const adayId = selAday?.value || "";
+      const saat = selSaat?.value || "08:30";
+      if (!adayId) return toast("Önce aday seçin.");
+      const map = onayliSinavMapGet();
+      const rec = map[cmtIso];
+      if (!rec?.listeler?.[lIdx]) return;
+      if (rec.listeler[lIdx].items.length >= 10) return toast("Bir listede en fazla 10 aday olabilir.");
+      if (rec.listeler[lIdx].items.some(it => String(it.adayId) === String(adayId))) return toast("Bu aday bu listede zaten var.");
+      rec.listeler[lIdx].items.push({ adayId: String(adayId), saat });
+      rec.listeler[lIdx].items.sort((a, b) => a.saat.localeCompare(b.saat));
+      onayliSinavMapSet(map);
+      renderSinavGorevleri();
+    };
+    window.onayliListeAdaySil = (sinavIso, lIdx, adayId) => {
+      const cmtIso = sinavHaftaSonuKey(sinavIso);
+      const map = onayliSinavMapGet();
+      if (!map[cmtIso]?.listeler?.[lIdx]) return;
+      map[cmtIso].listeler[lIdx].items = map[cmtIso].listeler[lIdx].items.filter(it => String(it.adayId) !== String(adayId));
+      onayliSinavMapSet(map);
+      renderSinavGorevleri();
+    };
+    window.onayliListeSaatDegistir = (sinavIso, lIdx, adayId, yeniSaat) => {
+      const cmtIso = sinavHaftaSonuKey(sinavIso);
+      const map = onayliSinavMapGet();
+      const it = map[cmtIso]?.listeler?.[lIdx]?.items?.find(x => String(x.adayId) === String(adayId));
+      if (!it) return;
+      it.saat = yeniSaat;
+      map[cmtIso].listeler[lIdx].items.sort((a, b) => a.saat.localeCompare(b.saat));
+      onayliSinavMapSet(map);
+      renderSinavGorevleri();
+    };
+    window.onayliListeSil = (sinavIso, lIdx) => {
+      const cmtIso = sinavHaftaSonuKey(sinavIso);
+      const map = onayliSinavMapGet();
+      if (!map[cmtIso]?.listeler) return;
+      map[cmtIso].listeler.splice(lIdx, 1);
+      onayliSinavMapSet(map);
+      renderSinavGorevleri();
+    };
     function renderSinavGorevleri() {
-      if (!$("sgTarih").value) $("sgTarih").value = bugunISO();
+      const rawTarih = $("sgTarih").value || bugunISO();
+      const seciliTarih = haftaSonunaYuvarla(rawTarih);
+      $("sgTarih").value = seciliTarih;
+      const hsSecenekler = sinavHaftaSonuSecenekleriUret(seciliTarih);
+      if ($("sgHaftaSonuSec")) {
+        $("sgHaftaSonuSec").innerHTML = hsSecenekler.map(iso => `<option value="${iso}" ${iso === seciliTarih ? "selected" : ""}>${isoToTr(iso)} (${gunAdi(iso)})</option>`).join("");
+      }
       const guncelSinavUcret = sinavSaatUcretiGet();
       if ($("sgSaatUcretRozet")) $("sgSaatUcretRozet").textContent = `${guncelSinavUcret} TL/Saat`;
       if ($("sgSaatUcretInput")) $("sgSaatUcretInput").value = String(guncelSinavUcret);
-      const seciliTarih = $("sgTarih").value;
+
       const uygunlar = sinavUygunAdaylarHesapla(seciliTarih);
       const gruplar = sinavListeleriOlustur(uygunlar);
       if ($("sgAdaySayisi")) $("sgAdaySayisi").value = String(Math.min(10, uygunlar.length));
@@ -8828,10 +8975,19 @@
         .filter(a => adayDurumTuru(a) === "aktif" && adaySubeGosterilirMi(a) && !seciliIds.has(String(a.id)))
         .map(a => {
           const ds = (state.dersler || []).filter(d => String(d.aday_id) === String(a.id) && d.durum !== "İPTAL EDİLDİ").sort((x, y) => String(x.ders_tarihi || "").localeCompare(String(y.ders_tarihi || "")));
-          const sonraki = ds.find(d => String(d.ders_tarihi || "") >= seciliTarih);
+          const sonDers = ds.length ? ds[ds.length - 1].ders_tarihi : "";
           const m = adaySabitMotorBul(a.id);
-          return { aday: a, dersSay: ds.length, sonrakiTarih: sonraki ? sonraki.ders_tarihi : "", sinif: adaySinifKodu(a.id), plaka: m?.plaka ? String(m.plaka) : "Plakasız" };
+          return { aday: a, dersSay: ds.length, sonDers, sinif: adaySinifKodu(a.id), plaka: m?.plaka ? String(m.plaka) : "Plakasız" };
         });
+
+      const cmtIso = sinavHaftaSonuKey(seciliTarih);
+      const pazIso = gunEkle(cmtIso, 1);
+      const onayliRec = onayliSinavMapGet()[cmtIso] || { cmtIso, pazIso, listeler: [] };
+      const onayliToplam = onayliRec.listeler.reduce((acc, l) => acc + (l.items?.length || 0), 0);
+
+      const aktifSekme = state.sgAktifSekme || "hazir";
+      if (!state.sgAcikListeler) state.sgAcikListeler = { 0: true };
+
       const motorListeMap = new Map();
       gruplar.forEach((grp, gIdx) => {
         grp.forEach(x => {
@@ -8841,50 +8997,123 @@
       });
       const cakisanMotorlar = [...motorListeMap.entries()].filter(([_k, s]) => s.size > 1 && !_k.startsWith("SINIF_"));
       const uyariHtml = cakisanMotorlar.length
-        ? `<div style="margin-bottom:8px;padding:7px 10px;border:1px solid rgba(239,68,68,0.55);border-radius:9px;background:rgba(127,29,29,0.35);font-size:11.5px;color:#fecaca;">⚠️ <b>Motor Çakışma Uyarısı:</b> ${cakisanMotorlar.map(([mk, s]) => `${escHtml(mk)} (Liste ${[...s].join(" & ")})`).join(", ")} — kurstan gelen resmî listeye göre saatleri manuel ayarlayın.</div>`
-        : "";
-      const hazirHtml = gruplar.length ? gruplar.map((grp, gIdx) => {
-        const motorSay = new Set(grp.map(x => x.motorKey)).size;
-        return `
-        <div style="margin-bottom:8px;padding:8px;border:1px solid rgba(59,130,246,0.35);border-radius:10px;background:rgba(15,23,42,0.55);">
-          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <b style="font-size:12px;color:#93c5fd;">Liste ${gIdx + 1} (${grp.length} kişi • ${motorSay} motor)</b>
-            <button type="button" class="btn btn-sm btn-green" style="padding:3px 8px;font-size:10.5px;" onclick="sinavListesiWpGonder('${seciliTarih}', ${gIdx})">📤 WP Gönder</button>
-          </div>
-          <div class="sub" style="font-size:10.5px;margin-bottom:6px;color:#cbd5e1;">Dersleri tamamlanan ve sınava hazır adaylar • Mola: <b>12:15–13:00</b></div>
-          ${grp.map((x, idx) => {
-            const son = state.sinavSonucMap[String(x.aday.id)] || mevcutEhliyetBilgisi(x.aday.notlar).sinavSonuc || "";
-            const gectiOn = son === "GECTI";
-            const kaldiOn = son === "KALDI" || adayKaldiMi(x.aday);
-            const secSaat = sinavAdaySaatGet(seciliTarih, x.aday.id, SINAV_SLOT_SAATLERI[idx] || "16:00");
-            const saatOpts = SINAV_SLOT_SAATLERI.map(st => `<option value="${st}" ${st === secSaat ? "selected" : ""}>${st}</option>`).join("");
-            return `<div style="display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:6px;font-size:12px;">
-              <label style="display:flex;align-items:center;gap:5px;flex:1;min-width:0;cursor:pointer;">
-                <input type="checkbox" class="sgAdayChk" value="${x.aday.id}" checked style="width:auto;flex-shrink:0;" />
-                <select onchange="sinavAdaySaatDegistir('${seciliTarih}','${x.aday.id}',this.value)" style="width:auto;padding:2px 4px;font-size:11px;font-weight:700;flex-shrink:0;">${saatOpts}</select>
-                <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><b>${escHtml(x.aday.ad_soyad)}</b><br/><span style="font-size:10px;color:#94a3b8;">${escHtml(sinavSinifEtiket(x.sinif))} • ${escHtml(x.plaka)} • ${x.dersSay}/7</span></span>
-              </label>
-              <div style="display:flex;gap:3px;flex-shrink:0;">
-                <button type="button" class="btn btn-sm ${gectiOn ? "btn-green" : ""}" style="padding:3px 5px;font-size:10px;" onclick="sinavGectiIsaretle('${x.aday.id}')">${gectiOn ? "✓" : "Geçti"}</button>
-                <button type="button" class="btn btn-sm ${kaldiOn ? "btn-red" : ""}" style="padding:3px 5px;font-size:10px;" onclick="adayKaldiIsaretle('${x.aday.id}')">${kaldiOn ? "✕" : "Kaldı"}</button>
-                <button type="button" class="btn btn-sm" style="padding:3px 6px;font-size:10px;color:#fca5a5;" onclick="sinavSecimCikar('${seciliTarih}','${x.aday.id}')">− Çıkar</button>
-              </div>
-            </div>`;
-          }).join("")}
+        ? `<div style="margin-bottom:8px;padding:7px 10px;border:1px solid rgba(239,68,68,0.55);border-radius:9px;background:rgba(127,29,29,0.35);font-size:11.5px;color:#fecaca;">⚠️ <b>Motor Çakışma Uyarısı:</b> ${cakisanMotorlar.map(([mk, s]) => `${escHtml(mk)} (Liste ${[...s].join(" & ")})`).join(", ")}</div>`
+        : `<div style="margin-bottom:8px;padding:6px 10px;border:1px solid rgba(16,185,129,0.45);border-radius:9px;background:rgba(6,78,59,0.28);font-size:11.5px;color:#a7f3d0;">✅ <b>0 Motor Çakışması</b> • ${gruplar.length} liste • Toplam ${uygunlar.length} hazır aday</div>`;
+
+      const sekmelerHtml = `
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:10px;background:rgba(15,23,42,0.75);padding:4px;border-radius:12px;border:1px solid rgba(148,163,184,0.2);">
+          <button type="button" class="btn btn-sm" style="font-size:10.5px;padding:7px 4px;border-radius:9px;${aktifSekme === "hazir" ? "background:#0f766e;color:#f0fdfa;border:1px solid #2dd4bf;" : "background:transparent;color:#94a3b8;border:none;"}" onclick="sgSekmeDegistir('hazir')">✅ Hazır (${uygunlar.length})</button>
+          <button type="button" class="btn btn-sm" style="font-size:10.5px;padding:7px 4px;border-radius:9px;${aktifSekme === "devam" ? "background:#1e3a8a;color:#eff6ff;border:1px solid #60a5fa;" : "background:transparent;color:#94a3b8;border:none;"}" onclick="sgSekmeDegistir('devam')">⏳ Devam (${digerAdaylar.length})</button>
+          <button type="button" class="btn btn-sm" style="font-size:10.5px;padding:7px 4px;border-radius:9px;${aktifSekme === "onayli" ? "background:#78350f;color:#fef3c7;border:1px solid #f59e0b;" : "background:transparent;color:#94a3b8;border:none;"}" onclick="sgSekmeDegistir('onayli')">📋 Onaylı (${onayliToplam})</button>
         </div>`;
-      }).join("") : `<div class="sub" style="padding:6px;">${isoToTr(seciliTarih)} tarihinde dersleri bitmiş uygun sınav adayı bulunamadı. Aşağıdan manuel aday ekleyebilirsiniz.</div>`;
-      const digerHtml = digerAdaylar.length ? `
-        <div style="margin-top:8px;padding:8px;border:1px dashed rgba(148,163,184,0.35);border-radius:10px;">
-          <div style="font-size:11.5px;font-weight:700;color:#cbd5e1;margin-bottom:6px;">Dersi Devam Eden / Diğer Adaylar (${digerAdaylar.length})</div>
-          ${digerAdaylar.map(d => `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;font-size:11.5px;">
-              <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                <b>${escHtml(d.aday.ad_soyad)}</b> <span style="color:#94a3b8;font-size:10px;">• ${escHtml(sinavSinifEtiket(d.sinif))} • ${escHtml(d.plaka)} • ${d.dersSay}/7${d.sonrakiTarih ? ` • Sonraki: ${isoToTr(d.sonrakiTarih).slice(0,5)}` : ""}</span>
+
+      let icerikHtml = "";
+      if (aktifSekme === "hazir") {
+        const hazirKartlar = gruplar.length ? gruplar.map((grp, gIdx) => {
+          const acikMi = Boolean(state.sgAcikListeler[gIdx]);
+          const siniflarOzet = [...new Set(grp.map(x => sinavSinifEtiket(x.sinif)))].join(" + ");
+          const plakalarOzet = [...new Set(grp.map(x => x.plaka))].join(", ");
+          return `
+          <div style="margin-bottom:8px;border:1px solid rgba(59,130,246,0.35);border-radius:12px;background:rgba(15,23,42,0.7);overflow:hidden;">
+            <div onclick="sgListeToggle(${gIdx})" style="display:flex;justify-content:space-between;align-items:center;padding:10px 11px;cursor:pointer;">
+              <div style="min-width:0;">
+                <b style="font-size:13px;color:#f8fafc;">Liste ${gIdx + 1} • ${grp.length} / 10 Aday</b>
+                <div class="sub" style="font-size:10.5px;color:#93c5fd;margin-top:2px;">${escHtml(siniflarOzet)} • ${escHtml(plakalarOzet)}</div>
               </div>
-              <button type="button" class="btn btn-sm btn-green" style="padding:2px 7px;font-size:10.5px;flex-shrink:0;" onclick="sinavSecimEkle('${seciliTarih}','${d.aday.id}')">+ Ekle</button>
-            </div>`).join("")}
-        </div>` : "";
-      $("sgAdaySecimList").innerHTML = uyariHtml + hazirHtml + digerHtml;
+              <span class="tag ${grp.length === 10 ? "tag-ok" : "tag-warn"}" style="font-size:10.5px;flex-shrink:0;">${acikMi ? "▾ Kapat" : "▸ Aç"}</span>
+            </div>
+            ${acikMi ? `<div style="padding:0 10px 8px 10px;border-top:1px solid rgba(148,163,184,0.16);">
+              <div style="display:flex;justify-content:flex-end;margin:6px 0;">
+                <button type="button" class="btn btn-sm btn-green" style="padding:3px 8px;font-size:10.5px;" onclick="sinavListesiWpGonder('${seciliTarih}', ${gIdx})">📤 WP Gönder</button>
+              </div>
+              ${grp.map((x, idx) => {
+                const son = state.sinavSonucMap[String(x.aday.id)] || mevcutEhliyetBilgisi(x.aday.notlar).sinavSonuc || "";
+                const gectiOn = son === "GECTI";
+                const kaldiOn = son === "KALDI" || adayKaldiMi(x.aday);
+                const sonDersStr = x.sonDers ? `Son ders: ${isoToTr(x.sonDers)}` : "Planlı ders yok";
+                return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 0;border-top:${idx > 0 ? "1px solid rgba(148,163,184,0.12)" : "none"};font-size:12px;">
+                  <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;cursor:pointer;" onclick="adayProfilineGit('${x.aday.id}')">
+                    <input type="checkbox" class="sgAdayChk" value="${x.aday.id}" checked style="display:none;" />
+                    <span style="color:#64748b;font-weight:700;font-size:11px;width:16px;flex-shrink:0;">${idx + 1}.</span>
+                    <div style="min-width:0;">
+                      <div style="font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(x.aday.ad_soyad)}</div>
+                      <div style="font-size:10.5px;color:#93c5fd;">${escHtml(sinavSinifEtiket(x.sinif))} • ${escHtml(x.plaka)} • ${x.dersSay}/7</div>
+                      <div style="font-size:10px;color:#cbd5e1;">${sonDersStr}</div>
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:3px;flex-shrink:0;">
+                    <button type="button" class="btn btn-sm ${gectiOn ? "btn-green" : ""}" style="padding:3px 6px;font-size:10px;" onclick="sinavGectiIsaretle('${x.aday.id}')">${gectiOn ? "✓" : "Geçti"}</button>
+                    <button type="button" class="btn btn-sm ${kaldiOn ? "btn-red" : ""}" style="padding:3px 6px;font-size:10px;" onclick="adayKaldiIsaretle('${x.aday.id}')">${kaldiOn ? "✕" : "Kaldı"}</button>
+                    <button type="button" class="btn btn-sm" style="padding:3px 6px;font-size:10px;color:#fca5a5;" onclick="sinavSecimCikar('${seciliTarih}','${x.aday.id}')">−</button>
+                  </div>
+                </div>`;
+              }).join("")}
+            </div>` : grp.map(x => `<input type="checkbox" class="sgAdayChk" value="${x.aday.id}" checked style="display:none;" />`).join("")}
+          </div>`;
+        }).join("") : `<div class="sub" style="padding:10px;text-align:center;">${isoToTr(seciliTarih)} tarihinden önce dersi bitmiş aday yok. <b>Devam</b> sekmesinden manuel ekleyebilirsiniz.</div>`;
+        const devreyeBtn = gruplar.length ? `<button type="button" class="btn btn-sm btn-green" style="width:100%;margin-top:4px;padding:8px;" onclick="onayliProgramDevreyeSok('${seciliTarih}')">✅ Planlı Programı Devreye Sok (Onaylı Programa Aktar)</button>` : "";
+        icerikHtml = uyariHtml + hazirKartlar + devreyeBtn;
+      } else if (aktifSekme === "devam") {
+        icerikHtml = digerAdaylar.length ? digerAdaylar.map(d => `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 6px;border-bottom:1px solid rgba(148,163,184,0.12);font-size:12px;">
+            <div style="min-width:0;cursor:pointer;" onclick="adayProfilineGit('${d.aday.id}')">
+              <div style="font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(d.aday.ad_soyad)}</div>
+              <div style="font-size:10.5px;color:#93c5fd;">${escHtml(sinavSinifEtiket(d.sinif))} • ${escHtml(d.plaka)} • ${d.dersSay}/7</div>
+              <div style="font-size:10px;color:#fbbf24;">${d.sonDers ? `Son ders: ${isoToTr(d.sonDers)}` : "Henüz planlı ders yok"}</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-green" style="padding:4px 9px;font-size:11px;flex-shrink:0;" onclick="sinavSecimEkle('${seciliTarih}','${d.aday.id}')">+ Ekle</button>
+          </div>`).join("") : `<div class="sub" style="padding:10px;text-align:center;">Devam eden başka aktif aday yok.</div>`;
+      } else {
+        const aktifAdayOpts = state.adaylar
+          .filter(a => adayDurumTuru(a) === "aktif" && adaySubeGosterilirMi(a))
+          .sort((a, b) => String(a.ad_soyad || "").localeCompare(String(b.ad_soyad || ""), "tr"))
+          .map(a => `<option value="${a.id}">${escHtml(a.ad_soyad)} (${escHtml(sinavSinifEtiket(adaySinifKodu(a.id)))})</option>`).join("");
+        const saatOptsBase = SINAV_SLOT_SAATLERI.map(st => `<option value="${st}">${st}–${sinavSlotBitis(st)}</option>`).join("");
+        icerikHtml = `
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <button type="button" class="btn btn-sm btn-green" style="flex:1;" onclick="onayliProgramDevreyeSok('${seciliTarih}')">✅ Planlıyı Aktar</button>
+            <button type="button" class="btn btn-sm btn-blue" style="flex:1;" onclick="onayliListeEkle('${seciliTarih}')">+ Yeni Liste</button>
+          </div>
+          ${onayliRec.listeler.length ? onayliRec.listeler.map((lst, lIdx) => `
+            <div style="margin-bottom:10px;padding:9px;border:1px solid rgba(245,158,11,0.4);border-radius:12px;background:rgba(15,23,42,0.75);">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px;">
+                <b style="font-size:12.5px;color:#fde68a;">${escHtml(lst.ad || `Liste ${lIdx + 1}`)} (${lst.items.length}/10)</b>
+                <div style="display:flex;gap:4px;align-items:center;">
+                  <select onchange="onayliListeGunDegistir('${seciliTarih}',${lIdx},this.value)" style="width:auto;padding:3px 6px;font-size:10.5px;font-weight:700;">
+                    <option value="${cmtIso}" ${lst.gun === cmtIso ? "selected" : ""}>${isoToTr(cmtIso)} Cmt</option>
+                    <option value="${pazIso}" ${lst.gun === pazIso ? "selected" : ""}>${isoToTr(pazIso)} Paz</option>
+                  </select>
+                  <button type="button" class="btn btn-sm btn-red" style="padding:3px 6px;font-size:10px;" onclick="onayliListeSil('${seciliTarih}',${lIdx})">Sil</button>
+                </div>
+              </div>
+              <div class="sub" style="font-size:10px;margin-bottom:6px;">Sabit Öğle Molası: 12:15–13:00</div>
+              ${lst.items.map(it => {
+                const a = adayBul(it.adayId);
+                if (!a) return "";
+                const sinif = adaySinifKodu(a.id);
+                const m = adaySabitMotorBul(a.id);
+                const plaka = m?.plaka ? String(m.plaka) : "Plakasız";
+                const sOpts = SINAV_SLOT_SAATLERI.map(st => `<option value="${st}" ${st === it.saat ? "selected" : ""}>${st}</option>`).join("");
+                return `<div style="display:flex;align-items:center;justify-content:space-between;gap:5px;padding:5px 0;border-top:1px solid rgba(148,163,184,0.12);font-size:11.5px;">
+                  <div style="display:flex;align-items:center;gap:5px;min-width:0;flex:1;">
+                    <select onchange="onayliListeSaatDegistir('${seciliTarih}',${lIdx},'${a.id}',this.value)" style="width:auto;padding:2px 4px;font-size:10.5px;font-weight:700;flex-shrink:0;">${sOpts}</select>
+                    <div style="min-width:0;cursor:pointer;" onclick="adayProfilineGit('${a.id}')">
+                      <div style="font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(a.ad_soyad)}</div>
+                      <div style="font-size:10px;color:#93c5fd;">${escHtml(sinavSinifEtiket(sinif))} • ${escHtml(plaka)}</div>
+                    </div>
+                  </div>
+                  <button type="button" class="btn btn-sm" style="padding:2px 6px;font-size:10px;color:#fca5a5;" onclick="onayliListeAdaySil('${seciliTarih}',${lIdx},'${a.id}')">−</button>
+                </div>`;
+              }).join("")}
+              <div style="display:flex;gap:4px;margin-top:7px;">
+                <select id="onayliSaatSec_${lIdx}" style="width:94px;font-size:10.5px;padding:4px;">${saatOptsBase}</select>
+                <select id="onayliAdaySec_${lIdx}" style="flex:1;min-width:0;font-size:10.5px;padding:4px;"><option value="">+ Aday seç...</option>${aktifAdayOpts}</select>
+                <button type="button" class="btn btn-sm btn-green" style="padding:4px 8px;font-size:10.5px;" onclick="onayliListeAdayEkle('${seciliTarih}',${lIdx})">Ekle</button>
+              </div>
+            </div>`).join("") : `<div class="sub" style="padding:10px;text-align:center;">Henüz onaylı sınav programı yok. <b>Planlıyı Aktar</b> veya <b>+ Yeni Liste</b> ile başlayabilirsin.</div>`}`;
+      }
+
+      $("sgAdaySecimList").innerHTML = sekmelerHtml + icerikHtml;
       sgOzetGuncelle();
       const _subeSinavList = state.sinavGorevleri.filter(g => adaySubeGosterilirMi(adayBul(g.aday_id)));
       $("sgListe").innerHTML = _subeSinavList.length ? _subeSinavList.map(g => {
