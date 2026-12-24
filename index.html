@@ -1211,6 +1211,75 @@
       color: #ffffff !important;
       box-shadow: 0 0 16px rgba(239, 68, 68, 0.7) !important;
     }
+
+    /* === v61: Masaüstü + Mobil Uyumlu Aylık Takvim === */
+    #view-aylik-takvim { max-width: 100% !important; }
+    body.aylik-wide main, body.aylik-wide .app-shell { max-width: 100% !important; width: 100% !important; }
+    .at-wrap { background: #eef2f6; color: #0f172a; border-radius: 16px; overflow: hidden; border: 1px solid rgba(148,163,184,0.35); }
+    .at-topbar { background: #0f172a; color: #f8fafc; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .at-title { font-size: 16px; font-weight: 800; white-space: nowrap; }
+    .at-title span { color: #fbbf24; }
+    .at-month-nav { display: inline-flex; align-items: center; gap: 8px; background: #1e293b; border: 1px solid #334155; padding: 4px 10px; border-radius: 9px; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+    .at-month-nav button { background: transparent; border: none; color: #f8fafc; font-size: 16px; cursor: pointer; padding: 0 4px; }
+    .at-search { background: #ffffff; color: #0f172a !important; border: 1.5px solid #38bdf8 !important; border-radius: 8px !important; padding: 6px 10px !important; font-size: 12px !important; min-width: 210px; width: auto !important; flex: 1; max-width: 290px; }
+    .at-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .at-btn { border: none; border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+    .at-btn-wp { background: #16a34a; color: #fff; }
+    .at-btn-wk { background: #0f766e; color: #fff; }
+    .at-btn-add { background: #f59e0b; color: #0f172a; }
+    .at-btn-dark { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+    .at-legend { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 6px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 10.5px; }
+    .at-leg-grp { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .at-leg { padding: 2px 8px; border-radius: 999px; font-weight: 800; border: 1px solid; font-size: 10px; white-space: nowrap; }
+    .at-move-bar { background: #fef2f2; border-bottom: 2px solid #dc2626; padding: 6px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: #991b1b; font-weight: 700; }
+    .at-scroll { overflow-x: auto; padding: 8px; -webkit-overflow-scrolling: touch; }
+    .at-month-block { margin-bottom: 12px; min-width: 960px; }
+    .at-month-label { font-size: 13px; font-weight: 800; color: #0f172a; margin: 2px 0 6px 2px; }
+    .at-grid-head { display: grid; grid-template-columns: repeat(5, 1fr) 0.42fr 0.42fr; gap: 5px; margin-bottom: 5px; }
+    .at-gh { text-align: center; font-weight: 800; font-size: 11px; color: #1e293b; padding: 5px; background: #dce4ee; border-radius: 6px; }
+    .at-gh.wknd { color: #64748b; background: #e2e8f0; font-size: 10px; }
+    .at-week-row { display: grid; grid-template-columns: repeat(5, 1fr) 0.42fr 0.42fr; gap: 5px; margin-bottom: 5px; }
+    .at-day { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 4px; min-height: 92px; display: flex; flex-direction: column; gap: 3px; cursor: pointer; transition: opacity .15s; }
+    .at-day.empty { background: #f8fafc; border-color: #e2e8f0; cursor: default; }
+    .at-day.wknd { background: #f1f5f9; border-color: #cbd5e1; align-items: center; }
+    .at-day.pre-exam { border-color: #60a5fa; }
+    .at-day.has-focus { border: 2px solid #dc2626; background: #fffafa; }
+    .at-day.dimmed { opacity: 0.4; filter: grayscale(0.55); }
+    .at-dh { display: flex; align-items: center; justify-content: space-between; padding-bottom: 2px; border-bottom: 1px solid #e2e8f0; width: 100%; }
+    .at-dn { font-size: 11px; font-weight: 800; color: #0f172a; white-space: nowrap; }
+    .at-dc { font-size: 8.5px; font-weight: 800; color: #475569; background: #f1f5f9; padding: 0 5px; border-radius: 999px; }
+    .at-slot { border: 1px solid #cbd5e1; border-radius: 5px; background: #f8fafc; padding: 1.5px; display: flex; flex-direction: column; gap: 1.5px; }
+    .at-slot.dis { border-color: #f59e0b; background: #fffdf4; }
+    .at-row { display: flex; align-items: center; gap: 3px; font-size: 8.4px; line-height: 1.22; padding: 1.5px 3px; border-radius: 3.5px; white-space: nowrap; overflow: hidden; cursor: pointer; }
+    .at-row:hover { background: rgba(15,23,42,0.06); }
+    .at-row.focus-red { background: #fee2e2 !important; border: 1.5px solid #dc2626 !important; color: #991b1b !important; font-weight: 800 !important; opacity: 1 !important; }
+    .at-row.dim-row { opacity: 0.3; }
+    .at-time { font-size: 7.4px; font-weight: 800; color: #0f172a; background: #e2e8f0; padding: 0 3px; border-radius: 3px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .at-slot.dis .at-time { background: #fef3c7; color: #92400e; }
+    .at-row.focus-red .at-time { background: #dc2626; color: #fff; }
+    .at-dot { width: 5.5px; height: 5.5px; border-radius: 50%; flex-shrink: 0; }
+    .at-name { font-weight: 700; color: #0f172a; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
+    .at-badge { font-size: 6.8px; font-weight: 800; padding: 0 3.5px; border-radius: 3px; margin-left: auto; flex-shrink: 0; }
+    .at-plate { font-size: 6.9px; font-weight: 600; color: #475569; flex-shrink: 0; }
+    .at-green-empty { padding: 2px 4px; border: 1.5px dashed #16a34a; border-radius: 4px; background: #dcfce7; color: #14532d; font-size: 7.2px; font-weight: 800; text-align: center; cursor: pointer; }
+    .at-green-empty:hover { background: #bbf7d0; }
+    .at-wknd-lbl { margin-top: 14px; font-size: 8.5px; font-weight: 700; color: #64748b; text-align: center; background: #e2e8f0; padding: 5px 4px; border-radius: 6px; width: 100%; line-height: 1.3; }
+    .at-ctx { position: fixed; z-index: 250; width: 235px; background: #ffffff; color: #0f172a; border: 1.5px solid #0f172a; border-radius: 12px; box-shadow: 0 18px 40px rgba(15,23,42,0.32); padding: 6px; }
+    .at-ctx-head { padding: 6px 9px; border-bottom: 1px solid #e2e8f0; margin-bottom: 4px; font-size: 11.5px; font-weight: 800; color: #0f172a; }
+    .at-ctx-head span { display: block; font-size: 9.5px; font-weight: 600; color: #475569; margin-top: 1px; }
+    .at-ctx-item { display: block; width: 100%; text-align: left; background: transparent; border: none; padding: 7px 9px; border-radius: 7px; font-size: 11.5px; font-weight: 600; color: #1e293b; cursor: pointer; }
+    .at-ctx-item:hover { background: #f1f5f9; }
+    .at-ctx-item.danger { color: #dc2626; border-top: 1px solid #f1f5f9; margin-top: 3px; }
+    .at-spot-bg { position: fixed; inset: 0; z-index: 220; background: rgba(15,23,42,0.52); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; padding: 14px; }
+    .at-spot { width: 100%; max-width: 680px; max-height: 88dvh; overflow-y: auto; background: #fff; color: #0f172a; border: 2px solid #0f172a; border-radius: 16px; box-shadow: 0 28px 70px rgba(15,23,42,0.45); }
+    .at-spot-head { background: #0f172a; color: #f8fafc; padding: 12px 15px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .at-spot-body { padding: 12px; display: flex; flex-direction: column; gap: 7px; background: #f8fafc; }
+    .at-spot-foot { padding: 10px 14px; background: #fff; border-top: 1px solid #e2e8f0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: #475569; }
+    @media (max-width: 720px) {
+      .at-search { min-width: 100%; max-width: 100%; order: 3; }
+      .at-month-block { min-width: 760px; }
+    }
+
   </style>
 </head>
 <body>
@@ -1410,6 +1479,7 @@
         <div class="card-head">
           <span class="card-title" id="takBaslik">Ders Takvimi</span>
           <div class="row">
+            <button type="button" class="btn btn-sm btn-amber" onclick="openView('aylik-takvim')">🗓️ Tam Aylık</button>
             <button type="button" class="btn btn-sm" id="btnPerAy">Aylık</button>
             <button type="button" class="btn btn-sm" id="btnPerHafta">Haftalık</button>
             <button type="button" class="btn btn-sm" id="btnPerGun">Günlük</button>
@@ -1450,6 +1520,11 @@
           <img id="excelPreviewImg" alt="Günlük Program PNG Önizleme" />
         </div>
       </details>
+    </section>
+
+    <!-- TAM EKRAN AYLIK TAKVİM (Masaüstü + Mobil Uyumlu) -->
+    <section id="view-aylik-takvim" class="view-section hidden">
+      <div id="aylikTakvimRoot" class="at-wrap"></div>
     </section>
 
     <!-- MOTOSİKLETLER -->
@@ -1947,6 +2022,7 @@
         </div>
       </div>
       <button type="button" class="menu-item-btn" onclick="menuSec('profilim')"><span>👤 Profilim & Kişisel Motosiklet</span><span>›</span></button>
+      <button type="button" class="menu-item-btn" onclick="menuSec('aylik-takvim')"><span>🗓️ Aylık Takvim (Tam Ekran)</span><span>›</span></button>
       <button type="button" class="menu-item-btn" onclick="menuSec('adaylar')"><span>👥 Adaylar</span><span>›</span></button>
       <button type="button" class="menu-item-btn" onclick="menuSec('sinav-gorevleri')"><span>🏆 Sınav Görevleri</span><span>›</span></button>
       <button type="button" class="menu-item-btn" onclick="menuSec('ozel-dersler')"><span>🎓 Özel Dersler</span><span>›</span></button>
@@ -4456,6 +4532,7 @@
     function openView(v, keepAday = false) {
       const target = v || "ana";
       state.aktifSekme = target;
+      document.body.classList.toggle("aylik-wide", target === "aylik-takvim");
       document.querySelectorAll(".view-section").forEach(el => el.classList.toggle("hidden", el.id !== "view-" + target));
       document.querySelectorAll(".b-btn[data-view]").forEach(b => b.classList.toggle("active", b.dataset.view === target));
       if (target === "adaylar" && !keepAday) {
@@ -4471,6 +4548,7 @@
         case "ana": renderAna(); break;
         case "ders-detay": renderDersDetay(); break;
         case "takvim": renderTakvim(); break;
+        case "aylik-takvim": renderAylikTakvim(); break;
         case "motorlar": renderMotorlar(); break;
         case "adaylar": renderAdaylar(); if (state.seciliAdayId && !$("adayProfilBolumu").classList.contains("hidden")) renderProfil(state.seciliAdayId); break;
         case "planlama": renderPlanlama(); break;
@@ -9661,6 +9739,350 @@
     document.querySelectorAll(".b-btn[data-view]").forEach(b => {
       b.onclick = () => openView(b.dataset.view);
     });
+
+
+    // === v61: MASAÜSTÜ + MOBİL UYUMLU AYLIK TAKVİM MOTORU ===
+    const AT_AY_ADLARI = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+    function atSinifRenk(sinif) {
+      // Kullanıcı onaylı kesin sınıf renkleri: A1=Yeşil, A2=Sarı, A2 Oto=Hafif Turuncu, A=Kırmızı
+      if (sinif === "A1") return { dot: "#16a34a", bg: "#dcfce7", fg: "#14532d", bd: "#86efac", lbl: "A1" };
+      if (sinif === "A2") return { dot: "#eab308", bg: "#fef9c3", fg: "#854d0e", bd: "#fde047", lbl: "A2" };
+      if (sinif === "A2_OTO") return { dot: "#fb923c", bg: "#ffedd5", fg: "#9a3412", bd: "#fdba74", lbl: "A2 Oto" };
+      return { dot: "#dc2626", bg: "#fee2e2", fg: "#991b1b", bd: "#fca5a5", lbl: "A" };
+    }
+    function atTarihUzunKisa(iso) {
+      if (!iso || iso.length < 10) return "";
+      const [y, m, d] = iso.split("-").map(Number);
+      return `${d} ${AT_AY_ADLARI[(m - 1) || 0]}`;
+    }
+    function atYmShift(ym, delta) {
+      const [y, m] = String(ym || bugunISO().slice(0, 7)).split("-").map(Number);
+      const dt = new Date(y, (m - 1) + delta, 1);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+    }
+    function atSinavOncesiPerCumMu(iso) {
+      const [y, m, d] = iso.split("-").map(Number);
+      const wd = new Date(y, m - 1, d).getDay(); // 4=Per, 5=Cum
+      return wd === 4 || wd === 5;
+    }
+    function atCtxKapat() {
+      document.getElementById("atCtxMenu")?.remove();
+    }
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest?.("#atCtxMenu")) atCtxKapat();
+    });
+    window.atAyDegistir = (delta) => {
+      const cur = state.atAktifYm || bugunISO().slice(0, 7);
+      state.atAktifYm = atYmShift(cur, delta);
+      state.atIkinciYm = null;
+      renderAylikTakvim();
+    };
+    window.atAraDegisti = (val) => {
+      state.atArama = String(val || "");
+      renderAylikTakvim();
+    };
+    window.atOdakTemizle = () => {
+      state.atOdakAdayId = null;
+      state.atTasimaDersId = null;
+      state.atIkinciYm = null;
+      renderAylikTakvim();
+    };
+    window.aylikTakvimOdakAc = (adayId) => {
+      const dersler = (state.dersler || [])
+        .filter(d => String(d.aday_id) === String(adayId) && d.durum !== "İPTAL EDİLDİ")
+        .sort((a, b) => String(a.ders_tarihi || "").localeCompare(String(b.ders_tarihi || "")));
+      const aylar = [...new Set(dersler.map(d => String(d.ders_tarihi || "").slice(0, 7)).filter(Boolean))];
+      state.atAktifYm = aylar[0] || bugunISO().slice(0, 7);
+      state.atIkinciYm = aylar.length > 1 ? aylar[1] : null;
+      state.atOdakAdayId = String(adayId);
+      state.atTasimaDersId = null;
+      openView("aylik-takvim");
+    };
+    window.atYeniAdayAc = () => {
+      openView("adaylar");
+      const box = $("adayEkleKutusu");
+      if (box) box.classList.remove("hidden");
+    };
+    window.atHaftalikWpGonder = () => {
+      const ym = state.atAktifYm || bugunISO().slice(0, 7);
+      const refIso = state.atSpotlightIso || `${ym}-01`;
+      if ($("takTarih")) $("takTarih").value = refIso;
+      if ($("xlsxKapsamSec")) $("xlsxKapsamSec").value = "hafta";
+      if (typeof kursaProgramGonderModalAc === "function") kursaProgramGonderModalAc(refIso);
+      else gunlukProgramPngPaylas(refIso);
+    };
+    window.atAylikWpGonder = () => {
+      const ym = state.atAktifYm || bugunISO().slice(0, 7);
+      if (typeof aylikProgramPngPaylas === "function") aylikProgramPngPaylas(ym);
+    };
+    window.atGunSpotlightAc = (iso) => {
+      atCtxKapat();
+      state.atSpotlightIso = iso;
+      renderAylikTakvim();
+    };
+    window.atGunSpotlightKapat = () => {
+      state.atSpotlightIso = null;
+      renderAylikTakvim();
+    };
+    window.atDersTasimaBaslat = (dersId) => {
+      atCtxKapat();
+      const d = (state.dersler || []).find(x => String(x.id) === String(dersId));
+      if (!d) return;
+      state.atTasimaDersId = String(d.id);
+      state.atOdakAdayId = String(d.aday_id);
+      state.atSpotlightIso = null;
+      toast("Taşıma modu açık: Yeşil boş alt satıra tıklayın veya dolu 2'li saate sağ tıklayın.");
+      renderAylikTakvim();
+    };
+    window.atDersTasiOnay = async (hedefIso, hedefSaat) => {
+      const dersId = state.atTasimaDersId;
+      if (!dersId) return;
+      const d = (state.dersler || []).find(x => String(x.id) === String(dersId));
+      if (!d) { state.atTasimaDersId = null; return renderAylikTakvim(); }
+      const saatStr = String(hedefSaat || "17:00").slice(0, 5);
+      const h = parseInt(saatStr.split(":")[0], 10) || 17;
+      const bitis = `${String(h + 1).padStart(2, "0")}:00`;
+      const { error } = await db.from("dersler").update({ ders_tarihi: hedefIso, baslangic_saati: saatStr, bitis_saati: bitis }).eq("id", d.id);
+      if (error) return toast("Taşınamadı: " + error.message);
+      d.ders_tarihi = hedefIso;
+      d.baslangic_saati = saatStr;
+      d.bitis_saati = bitis;
+      state.atTasimaDersId = null;
+      toast(`Ders taşındı → ${atTarihUzunKisa(hedefIso)} ${saatStr}`);
+      renderAylikTakvim();
+      if (typeof renderTakvim === "function") renderTakvim();
+    };
+    window.atDersDurumToggle = async (dersId, yeniDurum) => {
+      atCtxKapat();
+      const d = (state.dersler || []).find(x => String(x.id) === String(dersId));
+      if (!d) return;
+      const { error } = await db.from("dersler").update({ durum: yeniDurum }).eq("id", d.id);
+      if (error) return toast("Güncellenemedi: " + error.message);
+      d.durum = yeniDurum;
+      toast(`Ders durumu: ${yeniDurum}`);
+      renderAylikTakvim();
+      if (typeof renderTakvim === "function") renderTakvim();
+    };
+    window.atDersSil = async (dersId) => {
+      atCtxKapat();
+      const d = (state.dersler || []).find(x => String(x.id) === String(dersId));
+      if (!d) return;
+      const { error } = await db.from("dersler").delete().eq("id", d.id);
+      if (error) return toast("Silinemedi: " + error.message);
+      state.dersler = (state.dersler || []).filter(x => String(x.id) !== String(dersId));
+      toast("Ders silindi.");
+      renderAylikTakvim();
+      if (typeof renderTakvim === "function") renderTakvim();
+    };
+    window.atSatirMenuAc = (ev, dersId) => {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      atCtxKapat();
+      const d = (state.dersler || []).find(x => String(x.id) === String(dersId));
+      if (!d) return;
+      const a = adayBul(d.aday_id);
+      const m = motorBul(d.motosiklet_id);
+      const saat = String(d.baslangic_saati || "17:00").slice(0, 5);
+      const menu = document.createElement("div");
+      menu.id = "atCtxMenu";
+      menu.className = "at-ctx";
+      const x = Math.min(window.innerWidth - 250, Math.max(10, (ev?.clientX || window.innerWidth / 2)));
+      const y = Math.min(window.innerHeight - 280, Math.max(10, (ev?.clientY || window.innerHeight / 2)));
+      menu.style.left = `${x}px`;
+      menu.style.top = `${y}px`;
+      const tasimaVar = Boolean(state.atTasimaDersId && String(state.atTasimaDersId) !== String(d.id));
+      menu.innerHTML = `
+        <div class="at-ctx-head">${escHtml(a?.ad_soyad || "Aday")}<span>${atTarihUzunKisa(d.ders_tarihi)} • ${saat} • ${escHtml(m?.plaka || "Plakasız")}</span></div>
+        ${tasimaVar ? `<button type="button" class="at-ctx-item" style="background:#eff6ff;color:#1d4ed8;font-weight:800;" onclick="atCtxKapat();atDersTasiOnay('${d.ders_tarihi}','${saat}')">➕ 3./4. Kişi Olarak Buraya Taşı</button>` : ""}
+        <button type="button" class="at-ctx-item" onclick="atDersTasimaBaslat('${d.id}')">🕒 Bu Dersi Taşı</button>
+        <button type="button" class="at-ctx-item" onclick="atCtxKapat();motorDegistirModal('${d.id}')">🏍️ Motor / Plaka Değiştir</button>
+        <button type="button" class="at-ctx-item" onclick="atDersDurumToggle('${d.id}','GELDİ')">✅ Geldi İşaretle</button>
+        <button type="button" class="at-ctx-item" onclick="atDersDurumToggle('${d.id}','GELMEDİ')">❌ Gelmedi İşaretle</button>
+        <button type="button" class="at-ctx-item" onclick="atCtxKapat();adayTakvimdenDersEkle('${d.aday_id}')">➕ +1 Ek Ders Ekle</button>
+        <button type="button" class="at-ctx-item" onclick="atCtxKapat();adayProfilineGit('${d.aday_id}')">👤 Aday Profilini Aç</button>
+        <button type="button" class="at-ctx-item danger" onclick="atDersSil('${d.id}')">🗑️ Bu Dersi Sil</button>
+      `;
+      document.body.appendChild(menu);
+    };
+    function atAyGridHtml(ym, dersMap, aranan, odakId, tasimaDers) {
+      const [y, m] = ym.split("-").map(Number);
+      const gunSay = new Date(y, m, 0).getDate();
+      const firstDow = (new Date(y, m - 1, 1).getDay() + 6) % 7; // 0=Pzt
+      const cells = [];
+      for (let i = 0; i < firstDow; i++) cells.push(null);
+      for (let d = 1; d <= gunSay; d++) cells.push(`${ym}-${String(d).padStart(2, "0")}`);
+      while (cells.length % 7 !== 0) cells.push(null);
+      const tasimaAdayId = tasimaDers ? String(tasimaDers.aday_id) : "";
+      const tasimaGunler = tasimaAdayId
+        ? new Set((state.dersler || []).filter(x => String(x.aday_id) === tasimaAdayId && x.durum !== "İPTAL EDİLDİ").map(x => x.ders_tarihi))
+        : new Set();
+
+      let rowsHtml = "";
+      for (let r = 0; r < cells.length; r += 7) {
+        let weekHtml = "";
+        for (let c = 0; c < 7; c++) {
+          const iso = cells[r + c];
+          const isWknd = c >= 5;
+          if (!iso) {
+            weekHtml += `<div class="at-day empty${isWknd ? " wknd" : ""}"></div>`;
+            continue;
+          }
+          const gunDersler = (dersMap.get(iso) || []).sort(dersSaatKarsilastir);
+          const slotMap = new Map();
+          gunDersler.forEach(d => {
+            const st = String(d.baslangic_saati || "17:00").slice(0, 5);
+            if (!slotMap.has(st)) slotMap.set(st, []);
+            slotMap.get(st).push(d);
+          });
+          const hasOdak = Boolean(odakId && gunDersler.some(d => String(d.aday_id) === String(odakId)));
+          const dayDim = Boolean(odakId && !hasOdak && !tasimaDers);
+          let dayCls = "at-day";
+          if (isWknd) dayCls += " wknd";
+          if (atSinavOncesiPerCumMu(iso)) dayCls += " pre-exam";
+          if (hasOdak) dayCls += " has-focus";
+          if (dayDim) dayCls += " dimmed";
+
+          if (isWknd && !gunDersler.length) {
+            weekHtml += `<div class="${dayCls}" onclick="atGunSpotlightAc('${iso}')"><div class="at-dh"><span class="at-dn">${atTarihUzunKisa(iso)}</span></div><div class="at-wknd-lbl">Sınav /<br>Kapalı</div></div>`;
+            continue;
+          }
+          let slotsHtml = "";
+          [...slotMap.keys()].sort().forEach(st => {
+            const items = slotMap.get(st);
+            const isDis = st === "15:00" || st === "16:00";
+            let rowsInSlot = "";
+            items.forEach(d => {
+              const a = adayBul(d.aday_id);
+              const mObj = motorBul(d.motosiklet_id);
+              const sinif = mObj ? motorSinifi(mObj) : adaySinifKodu(d.aday_id);
+              const clr = atSinifRenk(sinif);
+              const plaka = dersSabitPlakaBul(d) || mObj?.plaka || "Plakasız";
+              const isFocus = Boolean(odakId && String(d.aday_id) === String(odakId));
+              const isMatch = aranan && (`${a?.ad_soyad || ""} ${plaka} ${clr.lbl}`).toLocaleLowerCase("tr-TR").includes(aranan);
+              const rowDim = Boolean((odakId && !isFocus) || (aranan && !isMatch));
+              const rCls = `at-row${isFocus ? " focus-red" : (rowDim ? " dim-row" : "")}`;
+              rowsInSlot += `<div class="${rCls}" onclick="atSatirMenuAc(event,'${d.id}')" oncontextmenu="atSatirMenuAc(event,'${d.id}')">
+                <span class="at-time">${st}</span>
+                <span class="at-dot" style="background:${isFocus ? "#dc2626" : clr.dot};"></span>
+                <span class="at-name">${escHtml(a?.ad_soyad || "Aday")}</span>
+                <span class="at-badge" style="background:${isFocus ? "#fee2e2" : clr.bg};color:${isFocus ? "#991b1b" : clr.fg};">${clr.lbl}</span>
+                <span class="at-plate">${escHtml(plaka)}</span>
+              </div>`;
+            });
+            // Taşıma modunda 1 kişilik saatin HEMEN ALTINDA boş yeşil satır aç!
+            if (tasimaDers && !isWknd && items.length === 1 && !tasimaGunler.has(iso)) {
+              rowsInSlot += `<div class="at-green-empty" onclick="event.stopPropagation();atDersTasiOnay('${iso}','${st}')">＋ Buraya taşı (${st} • 2. kişi)</div>`;
+            }
+            slotsHtml += `<div class="at-slot${isDis ? " dis" : ""}">${rowsInSlot}</div>`;
+          });
+          weekHtml += `<div class="${dayCls}" onclick="atGunSpotlightAc('${iso}')">
+            <div class="at-dh"><span class="at-dn">${atTarihUzunKisa(iso)}</span><span class="at-dc">${gunDersler.length}</span></div>
+            ${slotsHtml}
+          </div>`;
+        }
+        rowsHtml += `<div class="at-week-row">${weekHtml}</div>`;
+      }
+      return `<div class="at-month-block">
+        <div class="at-month-label">${AT_AY_ADLARI[(m - 1) || 0]} ${y}</div>
+        <div class="at-grid-head">
+          <div class="at-gh">Pazartesi</div><div class="at-gh">Salı</div><div class="at-gh">Çarşamba</div><div class="at-gh">Perşembe</div><div class="at-gh">Cuma</div><div class="at-gh wknd">Cmt</div><div class="at-gh wknd">Paz</div>
+        </div>
+        ${rowsHtml}
+      </div>`;
+    }
+    function renderAylikTakvim() {
+      const root = $("aylikTakvimRoot");
+      if (!root) return;
+      const ym = state.atAktifYm || bugunISO().slice(0, 7);
+      state.atAktifYm = ym;
+      const [y, m] = ym.split("-").map(Number);
+      const aranan = String(state.atArama || "").trim().toLocaleLowerCase("tr-TR");
+      const odakId = state.atOdakAdayId || null;
+      const odakAday = odakId ? adayBul(odakId) : null;
+      const tasimaDers = state.atTasimaDersId ? (state.dersler || []).find(x => String(x.id) === String(state.atTasimaDersId)) : null;
+
+      const dersMap = new Map();
+      (state.dersler || []).filter(d => d.durum !== "İPTAL EDİLDİ" && dersSubeGosterilirMi(d)).forEach(d => {
+        if (!dersMap.has(d.ders_tarihi)) dersMap.set(d.ders_tarihi, []);
+        dersMap.get(d.ders_tarihi).push(d);
+      });
+
+      const aylar = [ym];
+      if (state.atIkinciYm && state.atIkinciYm !== ym) aylar.push(state.atIkinciYm);
+
+      let spotHtml = "";
+      if (state.atSpotlightIso) {
+        const sIso = state.atSpotlightIso;
+        const sDersler = (dersMap.get(sIso) || []).sort(dersSaatKarsilastir);
+        const sRows = sDersler.length ? sDersler.map(d => {
+          const a = adayBul(d.aday_id);
+          const mObj = motorBul(d.motosiklet_id);
+          const sinif = mObj ? motorSinifi(mObj) : adaySinifKodu(d.aday_id);
+          const clr = atSinifRenk(sinif);
+          const st = String(d.baslangic_saati || "17:00").slice(0, 5);
+          const plaka = dersSabitPlakaBul(d) || mObj?.plaka || "Plakasız";
+          const isFocus = Boolean(odakId && String(d.aday_id) === String(odakId));
+          return `<div class="at-row${isFocus ? " focus-red" : ""}" style="font-size:12.5px;padding:6px 8px;border:1px solid #e2e8f0;background:#fff;" onclick="atSatirMenuAc(event,'${d.id}')" oncontextmenu="atSatirMenuAc(event,'${d.id}')">
+            <span class="at-time" style="font-size:11px;padding:2px 6px;">${st}</span>
+            <span class="at-dot" style="width:8px;height:8px;background:${isFocus ? "#dc2626" : clr.dot};"></span>
+            <span class="at-name">${escHtml(a?.ad_soyad || "Aday")}</span>
+            <span class="at-badge" style="font-size:9.5px;padding:2px 6px;background:${isFocus ? "#fee2e2" : clr.bg};color:${isFocus ? "#991b1b" : clr.fg};">${clr.lbl}</span>
+            <span class="at-plate" style="font-size:10.5px;">${escHtml(plaka)}</span>
+          </div>`;
+        }).join("") : `<div style="padding:14px;text-align:center;color:#64748b;font-size:12.5px;">Bu günde kayıtlı ders yok.</div>`;
+        spotHtml = `<div class="at-spot-bg" onclick="atGunSpotlightKapat()">
+          <div class="at-spot" onclick="event.stopPropagation()">
+            <div class="at-spot-head">
+              <div><div style="font-size:16px;font-weight:800;">${atTarihUzunKisa(sIso)} (${gunAdi(sIso)})</div><div style="font-size:11px;color:#94a3b8;">Toplam ${sDersler.length} ders</div></div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="at-btn at-btn-wp" onclick="gunlukProgramPngPaylas('${sIso}')">📤 Bu Günü WP Gönder</button>
+                <button type="button" class="at-btn at-btn-dark" onclick="atGunSpotlightKapat()">✕ Kapat</button>
+              </div>
+            </div>
+            <div class="at-spot-body">${sRows}</div>
+            <div class="at-spot-foot">
+              <span>Satıra tıkla / sağ tıkla → Taşı, Motor Değiştir, Sil</span>
+              <button type="button" class="at-btn at-btn-wk" onclick="atHaftalikWpGonder()">📤 Bu Haftayı Gönder</button>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      const odakBar = (odakAday || tasimaDers) ? `<div class="at-move-bar">
+        <span>${tasimaDers ? `TAŞIMA MODU: <b>${escHtml(odakAday?.ad_soyad || "Aday")}</b> — Yeşil boş alt satıra tıkla (2. kişi) veya dolu saate sağ tıkla (3./4. kişi)` : `ODAK GÖRÜNÜMÜ: <b>${escHtml(odakAday?.ad_soyad || "")}</b> — Ders günleri ve saatleri kırmızı vurgulu`}</span>
+        <button type="button" class="at-btn at-btn-dark" onclick="atOdakTemizle()">✕ Normal Görünüme Dön</button>
+      </div>` : "";
+
+      root.innerHTML = `
+        <div class="at-topbar">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="at-title">Motosiklet <span>Derslerim</span></div>
+            <div class="at-month-nav">
+              <button type="button" onclick="atAyDegistir(-1)">‹</button>
+              <span>${AT_AY_ADLARI[(m - 1) || 0]} ${y}</span>
+              <button type="button" onclick="atAyDegistir(1)">›</button>
+            </div>
+          </div>
+          <input type="text" class="at-search" placeholder="🔍 Aday ara (isim, plaka, sınıf)..." value="${escHtml(state.atArama || "")}" oninput="atAraDegisti(this.value)" />
+          <div class="at-actions">
+            <button type="button" class="at-btn at-btn-wk" onclick="atHaftalikWpGonder()">📤 Haftalık WP</button>
+            <button type="button" class="at-btn at-btn-wp" onclick="atAylikWpGonder()">📤 Aylık WP</button>
+            <button type="button" class="at-btn at-btn-add" onclick="atYeniAdayAc()">+ Yeni Aday</button>
+          </div>
+        </div>
+        <div class="at-legend">
+          <div class="at-leg-grp">
+            <span class="at-leg" style="background:#dcfce7;border-color:#86efac;color:#14532d;">● A1</span>
+            <span class="at-leg" style="background:#fef9c3;border-color:#fde047;color:#854d0e;">● A2 Manuel</span>
+            <span class="at-leg" style="background:#ffedd5;border-color:#fdba74;color:#9a3412;">● A2 Otomatik</span>
+            <span class="at-leg" style="background:#fee2e2;border-color:#fca5a5;color:#991b1b;">● A Sınıfı</span>
+          </div>
+          <span style="color:#475569;font-weight:700;">Güne tıkla → Büyüt • Adaya sağ tık / dokun → Taşı &amp; İşlemler</span>
+        </div>
+        ${odakBar}
+        <div class="at-scroll">${aylar.map(ymItem => atAyGridHtml(ymItem, dersMap, aranan, odakId, tasimaDers)).join("")}</div>
+        ${spotHtml}
+      `;
+    }
 
     // Supabase Auth & Data Loading (Hızlı Önbellek + Tekil Senkronizasyon)
     const DATA_CACHE_PREFIX = "moto_data_cache_v1_";
