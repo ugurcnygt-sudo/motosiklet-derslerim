@@ -345,7 +345,8 @@
     <span class="stats-pill" id="statsPill">Aday: <b>0</b> · Ders: <b>0</b></span>
     <button type="button" class="t-btn btn-wp" id="btnWeekWp">Haftalık WP</button>
     <button type="button" class="t-btn btn-wp-alt" id="btnMonthWp">Aylık WP</button>
-    <button type="button" class="t-btn btn-add" id="btnAddLesson">+ Yeni Ders</button>
+    <button type="button" class="t-btn btn-add" id="btnAddAday">+ Yeni Aday Ekle</button>
+    <button type="button" class="t-btn btn-ghost" id="btnAddLesson">+ Ders</button>
     <button type="button" class="t-btn btn-ghost" id="btnRefresh" title="Supabase'den Yenile">↻</button>
     <button type="button" class="t-btn btn-ghost" id="btnLogout" title="Çıkış">Çıkış</button>
   </div>
@@ -454,6 +455,50 @@
         <textarea id="lmNot" rows="2" placeholder="Varsa not..."></textarea>
       </div>
       <button type="submit" class="btn-primary" id="lmSaveBtn">Kaydet</button>
+    </form>
+  </div>
+</div>
+
+<!-- ADD CANDIDATE MODAL -->
+<div id="adayModalBackdrop" class="modal-backdrop hidden">
+  <div class="card-modal" role="dialog" aria-modal="true">
+    <div class="cm-head">
+      <h3>Yeni Aday Ekle</h3>
+      <button type="button" class="sp-close" id="amClose">×</button>
+    </div>
+    <form id="adayForm" class="cm-body">
+      <div class="fg">
+        <label for="amAd">Ad Soyad</label>
+        <input id="amAd" type="text" required placeholder="Örn: Ahmet Yılmaz">
+      </div>
+      <div class="fg-row">
+        <div class="fg">
+          <label for="amTel">Telefon</label>
+          <input id="amTel" type="tel" placeholder="05xx xxx xx xx">
+        </div>
+        <div class="fg">
+          <label for="amSeviye">Sürüş Seviyesi</label>
+          <select id="amSeviye">
+            <option value="BİLİYOR">BİLİYOR</option>
+            <option value="BİLMİYOR">BİLMİYOR</option>
+          </select>
+        </div>
+      </div>
+      <div class="fg-row">
+        <div class="fg">
+          <label for="amMotor">Motosiklet / Sınıf</label>
+          <select id="amMotor"></select>
+        </div>
+        <div class="fg">
+          <label for="amHedef">Ders Sayısı</label>
+          <input id="amHedef" type="number" min="1" max="30" value="7">
+        </div>
+      </div>
+      <div class="fg">
+        <label for="amNot">Not (opsiyonel)</label>
+        <textarea id="amNot" rows="2" placeholder="Varsa not..."></textarea>
+      </div>
+      <button type="submit" class="btn-primary" id="amSaveBtn">Adayı Kaydet</button>
     </form>
   </div>
 </div>
@@ -874,24 +919,125 @@
     await loadAll();
   }
 
-  function formatDayWp(iso) {
-    const { list, groups, hours } = buildDayGroups(iso);
-    if (!list.length) return "📅 *" + trFullDate(iso) + "*\nPlanlı ders yok.";
-    let txt = "📅 *" + trFullDate(iso) + "* (" + list.length + " ders)\n";
-    hours.forEach((h) => {
-      groups[h].forEach((d) => {
-        const a = adayMap[d.aday_id] || {};
-        const m = motorMap[d.motosiklet_id] || {};
-        const ck = classKey(m, a);
-        txt += "• " + h + " — " + (a.ad_soyad || "Aday") + " (" + ck.lbl + (m.plaka ? " · " + m.plaka : "") + ")\n";
-      });
-    });
-    return txt;
+  const CLS_PAL = {
+    A1: { bg: "#dcfce7", fg: "#166534", dot: "#16a34a" },
+    A2: { bg: "#fef9c3", fg: "#854d0e", dot: "#eab308" },
+    A2O: { bg: "#ffedd5", fg: "#9a3412", dot: "#fb923c" },
+    A: { bg: "#fee2e2", fg: "#991b1b", dot: "#dc2626" }
+  };
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
   }
 
-  function sendWp(text) {
-    const url = "https://wa.me/?text=" + encodeURIComponent(text);
-    window.open(url, "_blank");
+  function fitText(ctx, text, maxW) {
+    let s = String(text || "");
+    if (ctx.measureText(s).width <= maxW) return s;
+    while (s.length > 1 && ctx.measureText(s + "…").width > maxW) s = s.slice(0, -1);
+    return s + "…";
+  }
+
+  async function shareCanvasPng(canvas, filename, title) {
+    return new Promise((resolve) => {
+      canvas.toBlob(async (blob) => {
+        if (!blob) { toast("PNG oluşturulamadı."); return resolve(); }
+        const file = new File([blob], filename, { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: title });
+            toast("PNG paylaşıma hazır!");
+            return resolve();
+          } catch (err) {
+            if (err && err.name === "AbortError") return resolve();
+          }
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        toast("PNG indirildi — WhatsApp'tan fotoğraf olarak gönderebilirsin.");
+        resolve();
+      }, "image/png");
+    });
+  }
+
+  function drawDayWpPng(iso) {
+    const { list, groups, hours } = buildDayGroups(iso);
+    const W = 900;
+    const rowH = 52;
+    const headH = 88;
+    const footH = 44;
+    const bodyRows = Math.max(1, list.length);
+    const groupGaps = Math.max(0, hours.length - 1) * 10;
+    const H = headH + 26 + bodyRows * rowH + groupGaps + 24 + footH;
+    const dpr = 2;
+    const c = document.createElement("canvas");
+    c.width = W * dpr; c.height = H * dpr;
+    const ctx = c.getContext("2d");
+    ctx.scale(dpr, dpr);
+
+    ctx.fillStyle = "#f1f5f9"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, W, headH);
+    ctx.fillStyle = "#ffffff"; ctx.font = "800 28px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(trFullDate(iso), 30, 44);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "600 16px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("Motosiklet Derslerim  •  Toplam " + list.length + " ders", 30, 70);
+
+    let y = headH + 22;
+    if (!list.length) {
+      ctx.fillStyle = "#64748b"; ctx.font = "700 18px -apple-system, sans-serif";
+      ctx.fillText("Bu günde planlı ders yok.", 30, y + 28);
+    } else {
+      hours.forEach((h, gi) => {
+        const arr = groups[h];
+        const gh = arr.length * rowH + 6;
+        roundRect(ctx, 24, y - 3, W - 48, gh, 12);
+        ctx.fillStyle = "#ffffff"; ctx.fill();
+        ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.5; ctx.stroke();
+
+        arr.forEach((d, idx) => {
+          const ry = y + idx * rowH;
+          const a = adayMap[d.aday_id] || {};
+          const m = motorMap[d.motosiklet_id] || {};
+          const ck = classKey(m, a);
+          const pal = CLS_PAL[ck.k] || CLS_PAL.A2;
+          const endH = String(d.bitis_saati || addHour(h)).slice(0, 5);
+
+          roundRect(ctx, 36, ry + 10, 108, 30, 7);
+          ctx.fillStyle = "#e2e8f0"; ctx.fill();
+          ctx.fillStyle = "#0f172a"; ctx.font = "800 15px -apple-system, sans-serif";
+          ctx.fillText(h + "–" + endH, 48, ry + 31);
+
+          ctx.beginPath(); ctx.arc(166, ry + 25, 6, 0, Math.PI * 2);
+          ctx.fillStyle = pal.dot; ctx.fill();
+
+          ctx.fillStyle = "#0f172a"; ctx.font = "800 18px -apple-system, sans-serif";
+          ctx.fillText(fitText(ctx, a.ad_soyad || "Aday", 340), 184, ry + 31);
+
+          roundRect(ctx, 560, ry + 12, 62, 26, 6);
+          ctx.fillStyle = pal.bg; ctx.fill();
+          ctx.fillStyle = pal.fg; ctx.font = "800 14px -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(ck.lbl, 591, ry + 30);
+          ctx.textAlign = "left";
+
+          ctx.fillStyle = "#475569"; ctx.font = "600 15px -apple-system, sans-serif";
+          ctx.fillText(fitText(ctx, [m.plaka, ((m.marka || "") + " " + (m.model || "")).trim()].filter(Boolean).join(" • "), 230), 638, ry + 31);
+        });
+        y += gh + (gi < hours.length - 1 ? 10 : 0);
+      });
+    }
+
+    ctx.fillStyle = "#64748b"; ctx.font = "600 13px -apple-system, sans-serif";
+    ctx.fillText("Motosiklet Derslerim  •  Canlı Aylık Takvim", 30, H - 16);
+    return shareCanvasPng(c, "gunluk-program-" + iso + ".png", trFullDate(iso));
   }
 
   function sendWeekWp(refIso) {
@@ -900,24 +1046,202 @@
     const wd = (d.getDay() + 6) % 7;
     const mon = new Date(d);
     mon.setDate(d.getDate() - wd);
-    let txt = "🏍️ *Haftalık Ders Programı*\n\n";
+    const days = [];
+    let maxRows = 1;
     for (let i = 0; i < 5; i++) {
-      const x = new Date(mon);
-      x.setDate(mon.getDate() + i);
-      txt += formatDayWp(toIso(x)) + "\n";
+      const x = new Date(mon); x.setDate(mon.getDate() + i);
+      const iso = toIso(x);
+      const g = buildDayGroups(iso);
+      days.push({ iso, label: GUN_ADLARI[x.getDay()] + " (" + trDateLabel(iso) + ")", ...g });
+      if (g.list.length > maxRows) maxRows = g.list.length;
     }
-    sendWp(txt);
+
+    const colW = 300, gap = 10, pad = 20, headH = 68, dayHeadH = 38, rowH = 36;
+    const W = pad * 2 + colW * 5 + gap * 4;
+    const H = headH + 16 + dayHeadH + maxRows * rowH + 34 + 34;
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const ctx = c.getContext("2d");
+
+    ctx.fillStyle = "#eef2f6"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, W, headH);
+    ctx.fillStyle = "#ffffff"; ctx.font = "800 24px -apple-system, sans-serif";
+    ctx.fillText("Haftalık Ders Programı  •  " + trDateLabel(days[0].iso) + " – " + trDateLabel(days[4].iso), pad, 42);
+
+    days.forEach((day, i) => {
+      const x = pad + i * (colW + gap);
+      let y = headH + 16;
+      roundRect(ctx, x, y, colW, H - headH - 52, 10);
+      ctx.fillStyle = "#ffffff"; ctx.fill();
+      ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.5; ctx.stroke();
+
+      roundRect(ctx, x, y, colW, dayHeadH, 10);
+      ctx.fillStyle = "#dce4ee"; ctx.fill();
+      ctx.fillStyle = "#0f172a"; ctx.font = "800 14px -apple-system, sans-serif";
+      ctx.fillText(day.label, x + 10, y + 24);
+      ctx.fillStyle = "#475569"; ctx.font = "800 12px -apple-system, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(day.list.length + " ders", x + colW - 10, y + 24);
+      ctx.textAlign = "left";
+
+      y += dayHeadH + 8;
+      day.hours.forEach((h) => {
+        day.groups[h].forEach((les) => {
+          const a = adayMap[les.aday_id] || {};
+          const m = motorMap[les.motosiklet_id] || {};
+          const ck = classKey(m, a);
+          const pal = CLS_PAL[ck.k] || CLS_PAL.A2;
+          roundRect(ctx, x + 6, y, colW - 12, rowH - 4, 6);
+          ctx.fillStyle = "#f8fafc"; ctx.fill();
+          ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1; ctx.stroke();
+
+          roundRect(ctx, x + 10, y + 6, 48, 20, 4);
+          ctx.fillStyle = "#e2e8f0"; ctx.fill();
+          ctx.fillStyle = "#0f172a"; ctx.font = "800 11px -apple-system, sans-serif";
+          ctx.fillText(h, x + 17, y + 20);
+
+          ctx.beginPath(); ctx.arc(x + 68, y + 16, 4, 0, Math.PI * 2);
+          ctx.fillStyle = pal.dot; ctx.fill();
+
+          ctx.fillStyle = "#0f172a"; ctx.font = "700 12.5px -apple-system, sans-serif";
+          ctx.fillText(fitText(ctx, a.ad_soyad || "Aday", 145), x + 78, y + 20);
+
+          roundRect(ctx, x + colW - 50, y + 6, 38, 19, 4);
+          ctx.fillStyle = pal.bg; ctx.fill();
+          ctx.fillStyle = pal.fg; ctx.font = "800 10.5px -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(ck.lbl, x + colW - 31, y + 19);
+          ctx.textAlign = "left";
+          y += rowH;
+        });
+      });
+    });
+
+    ctx.fillStyle = "#64748b"; ctx.font = "600 12px -apple-system, sans-serif";
+    ctx.fillText("Motosiklet Derslerim  •  Haftalık Program PNG", pad, H - 12);
+    return shareCanvasPng(c, "haftalik-program-" + days[0].iso + ".png", "Haftalık Ders Programı");
   }
 
   function sendMonthWp() {
     const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-    let txt = "🏍️ *" + AY_ADLARI[currentMonth] + " " + currentYear + " Aylık Program*\n\n";
-    for (let day = 1; day <= daysInMonth; day++) {
-      const iso = currentYear + "-" + pad2(currentMonth + 1) + "-" + pad2(day);
-      const { list } = buildDayGroups(iso);
-      if (list.length) txt += formatDayWp(iso) + "\n";
+    const firstDay = new Date(currentYear, currentMonth, 1);
+    const startWeekday = (firstDay.getDay() + 6) % 7;
+    const totalWeeks = Math.ceil((startWeekday + daysInMonth) / 7);
+    const examSet = getExamDatesSet();
+
+    const wkW = 290, wkndW = 105, gap = 6, pad = 16, headH = 62, hdrH = 30, rowH = 22;
+    const colXs = [];
+    let cx = pad;
+    for (let i = 0; i < 7; i++) { colXs.push(cx); cx += (i < 5 ? wkW : wkndW) + gap; }
+    const W = cx - gap + pad;
+
+    const weekHeights = [];
+    for (let w = 0; w < totalWeeks; w++) {
+      let mx = 4;
+      for (let col = 0; col < 5; col++) {
+        const dn = w * 7 + col - startWeekday + 1;
+        if (dn >= 1 && dn <= daysInMonth) {
+          const iso = currentYear + "-" + pad2(currentMonth + 1) + "-" + pad2(dn);
+          const cnt = buildDayGroups(iso).list.length;
+          if (cnt > mx) mx = cnt;
+        }
+      }
+      weekHeights.push(30 + mx * rowH + 10);
     }
-    sendWp(txt);
+    const H = headH + 10 + hdrH + 6 + weekHeights.reduce((a, b) => a + b + gap, 0) + 28;
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const ctx = c.getContext("2d");
+
+    ctx.fillStyle = "#eef2f6"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, W, headH);
+    ctx.fillStyle = "#ffffff"; ctx.font = "800 24px -apple-system, sans-serif";
+    ctx.fillText("Motosiklet Derslerim  —  " + AY_ADLARI[currentMonth] + " " + currentYear + " (" + daysInMonth + " Gün)", pad, 39);
+    const mCount = getMonthLessons().length;
+    ctx.fillStyle = "#fbbf24"; ctx.font = "800 15px -apple-system, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText("Aday: " + adaylar.length + "  •  Ders: " + mCount, W - pad, 37);
+    ctx.textAlign = "left";
+
+    const dayTitles = ["Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cmt","Paz"];
+    dayTitles.forEach((t, i) => {
+      const cw = i < 5 ? wkW : wkndW;
+      roundRect(ctx, colXs[i], headH + 10, cw, hdrH, 6);
+      ctx.fillStyle = i < 5 ? "#dce4ee" : "#e2e8f0"; ctx.fill();
+      ctx.fillStyle = i < 5 ? "#1e293b" : "#64748b";
+      ctx.font = "800 13px -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(t, colXs[i] + cw / 2, headH + 30);
+      ctx.textAlign = "left";
+    });
+
+    let wy = headH + 10 + hdrH + 6;
+    for (let w = 0; w < totalWeeks; w++) {
+      const wh = weekHeights[w];
+      for (let col = 0; col < 7; col++) {
+        const cw = col < 5 ? wkW : wkndW;
+        const dn = w * 7 + col - startWeekday + 1;
+        const inM = dn >= 1 && dn <= daysInMonth;
+        roundRect(ctx, colXs[col], wy, cw, wh, 8);
+        ctx.fillStyle = !inM ? "#f8fafc" : (col >= 5 ? "#f1f5f9" : "#ffffff");
+        ctx.fill();
+        ctx.strokeStyle = !inM ? "#e2e8f0" : "#cbd5e1"; ctx.lineWidth = 1; ctx.stroke();
+
+        if (inM) {
+          const iso = currentYear + "-" + pad2(currentMonth + 1) + "-" + pad2(dn);
+          const { list, groups, hours } = buildDayGroups(iso);
+          const isExam = examSet.has(iso);
+          ctx.fillStyle = "#0f172a"; ctx.font = "800 12.5px -apple-system, sans-serif";
+          ctx.fillText(col >= 5 ? dn + " " + AY_ADLARI[currentMonth].slice(0,3) : trDateLabel(iso), colXs[col] + 7, wy + 18);
+          if (col < 5 && list.length) {
+            ctx.fillStyle = "#475569"; ctx.font = "800 11px -apple-system, sans-serif";
+            ctx.textAlign = "right";
+            ctx.fillText(String(list.length), colXs[col] + cw - 8, wy + 18);
+            ctx.textAlign = "left";
+          }
+          if (col >= 5 && list.length === 0 && isExam) {
+            ctx.fillStyle = "#64748b"; ctx.font = "700 10px -apple-system, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("Direksiyon", colXs[col] + cw/2, wy + 46);
+            ctx.fillText("Sınavı", colXs[col] + cw/2, wy + 60);
+            ctx.textAlign = "left";
+          }
+          let ry = wy + 28;
+          hours.forEach((h) => {
+            groups[h].forEach((d) => {
+              const a = adayMap[d.aday_id] || {};
+              const m = motorMap[d.motosiklet_id] || {};
+              const ck = classKey(m, a);
+              const pal = CLS_PAL[ck.k] || CLS_PAL.A2;
+              roundRect(ctx, colXs[col] + 4, ry, cw - 8, rowH - 3, 4);
+              ctx.fillStyle = "#f8fafc"; ctx.fill();
+              ctx.fillStyle = "#0f172a"; ctx.font = "800 9.5px -apple-system, sans-serif";
+              ctx.fillText(h, colXs[col] + 8, ry + 13);
+              ctx.beginPath(); ctx.arc(colXs[col] + 42, ry + 10, 3, 0, Math.PI * 2);
+              ctx.fillStyle = pal.dot; ctx.fill();
+              ctx.fillStyle = "#0f172a"; ctx.font = "700 10px -apple-system, sans-serif";
+              ctx.fillText(fitText(ctx, a.ad_soyad || "Aday", cw - 135), colXs[col] + 49, ry + 13);
+              roundRect(ctx, colXs[col] + cw - 82, ry + 2, 28, 14, 3);
+              ctx.fillStyle = pal.bg; ctx.fill();
+              ctx.fillStyle = pal.fg; ctx.font = "800 8.5px -apple-system, sans-serif";
+              ctx.textAlign = "center";
+              ctx.fillText(ck.lbl, colXs[col] + cw - 68, ry + 12);
+              ctx.textAlign = "left";
+              if (m.plaka) {
+                ctx.fillStyle = "#475569"; ctx.font = "600 8.5px -apple-system, sans-serif";
+                ctx.fillText(fitText(ctx, String(m.plaka).replace(/\s+/g,""), 48), colXs[col] + cw - 51, ry + 12);
+              }
+              ry += rowH;
+            });
+          });
+        }
+      }
+      wy += wh + gap;
+    }
+
+    ctx.fillStyle = "#64748b"; ctx.font = "600 11px -apple-system, sans-serif";
+    ctx.fillText("Motosiklet Derslerim  •  Canlı Aylık Takvim PNG", pad, H - 10);
+    return shareCanvasPng(c, "aylik-takvim-" + currentYear + "-" + pad2(currentMonth + 1) + ".png", AY_ADLARI[currentMonth] + " " + currentYear + " Aylık Takvim");
   }
 
   async function loadAll() {
@@ -1013,12 +1337,72 @@
   $("spCloseBtn").onclick = closeSpotlight;
   $("spotlightBackdrop").onclick = (e) => { if (e.target === $("spotlightBackdrop")) closeSpotlight(); };
   $("spAddBtn").onclick = () => openLessonModal(null, spotlightIso);
-  $("spWpBtn").onclick = () => { if (spotlightIso) sendWp(formatDayWp(spotlightIso)); };
+  $("spWpBtn").onclick = () => { if (spotlightIso) drawDayWpPng(spotlightIso); };
   $("spWeekWpBtn").onclick = () => { if (spotlightIso) sendWeekWp(spotlightIso); };
   $("lmClose").onclick = () => $("lessonModalBackdrop").classList.add("hidden");
   $("lessonModalBackdrop").onclick = (e) => { if (e.target === $("lessonModalBackdrop")) $("lessonModalBackdrop").classList.add("hidden"); };
   $("lessonForm").onsubmit = saveLesson;
   $("lmStart").onchange = () => { $("lmEnd").value = addHour($("lmStart").value); };
+
+
+  function openAdayModal() {
+    $("amMotor").innerHTML = '<option value="">— Seçilmedi —</option>' + motorlar.map((m) => {
+      const ck = classKey(m, null);
+      return '<option value="' + esc(m.id) + '">' + esc((m.plaka || "") + " (" + ck.lbl + ")") + '</option>';
+    }).join("");
+    $("amAd").value = ""; $("amTel").value = ""; $("amSeviye").value = "BİLİYOR";
+    $("amHedef").value = "7"; $("amNot").value = "";
+    $("adayModalBackdrop").classList.remove("hidden");
+  }
+
+  async function saveAday(e) {
+    e.preventDefault();
+    if (!session) return;
+    const ad = $("amAd").value.trim();
+    if (!ad) return;
+    const mId = $("amMotor").value || null;
+    const m = mId ? motorMap[mId] : null;
+    const ck = classKey(m, null);
+    const hedef = Math.max(1, parseInt($("amHedef").value, 10) || 7);
+    $("amSaveBtn").disabled = true;
+    $("amSaveBtn").textContent = "Kaydediliyor...";
+    try {
+      const { data: aData, error: aErr } = await db.from("adaylar").insert({
+        kullanici_id: session.user.id,
+        ad_soyad: ad,
+        telefon: $("amTel").value.trim() || null,
+        surus_seviyesi: $("amSeviye").value || "BİLİYOR",
+        notlar: $("amNot").value.trim(),
+        arsivlendi: false
+      }).select().single();
+      if (aErr) { toast("Aday kaydedilemedi: " + aErr.message); return; }
+      if (aData && mId) {
+        const snf = ck.lbl === "A2O" ? "A2" : ck.lbl;
+        await db.from("kurs_kayitlari").insert({
+          kullanici_id: session.user.id,
+          aday_id: aData.id,
+          ehliyet_sinifi: snf,
+          mevcut_asama: snf,
+          toplam_ders_hakki: hedef,
+          kalan_ders_hakki: hedef,
+          baslangic_motosiklet_id: mId,
+          motosiklet_id: mId,
+          durum: "Aktif"
+        });
+      }
+      $("adayModalBackdrop").classList.add("hidden");
+      toast(ad + " eklendi!");
+      await loadAll();
+    } finally {
+      $("amSaveBtn").disabled = false;
+      $("amSaveBtn").textContent = "Adayı Kaydet";
+    }
+  }
+
+  $("btnAddAday").onclick = openAdayModal;
+  $("amClose").onclick = () => $("adayModalBackdrop").classList.add("hidden");
+  $("adayModalBackdrop").onclick = (e) => { if (e.target === $("adayModalBackdrop")) $("adayModalBackdrop").classList.add("hidden"); };
+  $("adayForm").onsubmit = saveAday;
 
   init();
 })();
