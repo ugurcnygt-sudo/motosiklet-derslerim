@@ -1639,7 +1639,7 @@
           <span class="tag tag-warn">7 Ders • Perşembe & Cuma Dengesi</span>
         </div>
         <div class="sub" style="margin-bottom:10px;">
-          Sınavdan geriye doğru ~3 gün aralıklarla planlar, son dersi sınavdan önceki uygun son iş gününe yerleştirir, ilk dersi kayıttan en az 3 gün sonraya koyar, 16:00'yı yalnızca normal saatler dolduğunda kullanır, A sınıfında ilk 3 dersi A2 ile planlar, ilk 3 derste BİLİYOR/BİLMİYOR dengesini korur ve onayınız olmadan kayıt yazmaz.
+          Sınavdan geriye doğru ~3 gün aralıklarla planlar, son dersi sınavdan önceki uygun son iş gününe yerleştirir, ilk dersi kayıttan en az 3 gün sonraya koyar, 16:00'yı yalnızca normal saatler dolduğunda kullanır, A sınıfında bilen ilk 2, bilmeyen ilk 3 dersi A2 ile planlar, ilk 3 derste BİLİYOR/BİLMİYOR dengesini korur ve onayınız olmadan kayıt yazmaz.
         </div>
         <div class="grid-2">
           <div><label>Aday</label><select id="planAday"></select></div>
@@ -3833,6 +3833,7 @@
               }
               if (ayniSaat.length >= maxCap) continue;
               if (sadeceTekKisiEslestir && ayniSaat.length !== 1) continue;
+              if (sadeceTekKisiEslestir && hedefGun && Math.abs(gunFarki(gun, hedefGun)) >= 5) continue;
 
               if (!disParkurDersUygunMu(aday, dersNo) && isDisParkurSaat(saat)) continue;
 
