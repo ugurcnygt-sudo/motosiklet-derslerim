@@ -4202,13 +4202,6 @@
         if (sinavRef && g >= sinavRef) break;
         tumIsGunleriHavuzu.push(g);
       }
-      // İlk ders sırası: +3 -> +4 -> +2 -> +1 (kayıt+1 yalnızca son çare olarak ayrı tutulur; açık +3/+4/+2 varsa asla öne geçmez)
-      const g1Acik = gunEkle(kayitTarihi, 1);
-      const g1YedekUygun = g1Acik >= bugun && !haftaSonuMu(g1Acik) && !adayMevcutGunler.has(g1Acik) && (!sinavRef || g1Acik < sinavRef);
-      if (g1YedekUygun && !tumIsGunleriHavuzu.includes(g1Acik)) {
-        tumIsGunleriHavuzu.push(g1Acik);
-      }
-
       // Havuzu kronolojik sırala (aksi halde sıkıştırılmış erken günler dizinin sonunda kalıp geriye seçimde yanlışlıkla seçilir)
       const siraliHavuz = [...adayGunHavuzu].sort();
       // Sınav tarihinden geriye doğru (-3, -3...) ideal hedef tarih listesi üret (boş gün açarken 8 günlük kopukluk olmasın)
@@ -4261,13 +4254,11 @@
               // Son dersten önceki dersler sınav haftası Perşembe/Cuma'yı erken kapatmasın (rezervli fazda)
               if (gunRezervKontrol && !isLastLesson && (gun === sinavOncesiCuma || gun === sinavOncesiPersembe)) continue;
             }
-            // Kalan derslerin sığabilmesi için sınavdan önce yeterli iş günü bırak
-            const _a2Lim = aSinifiA2Sinir(aday);
-            if (kalanSonraki > 0 && (gunRezervKontrol || (sinif === "A" && dersNo <= _a2Lim))) {
-              const kontrolHavuzu = tumIsGunleriHavuzu.length ? tumIsGunleriHavuzu : havuz;
-              const sonrakiUygunGun = kontrolHavuzu.filter(hg => hg > gun && !taslak.some(t => t.ders_tarihi === hg)).length;
-              const minGerekli = (sinif === "A" && dersNo <= _a2Lim) ? Math.min(kalanSonraki, Math.max(1, kontrolHavuzu.length - dersNo)) : kalanSonraki;
-              if (sonrakiUygunGun < minGerekli) continue;
+            // Reserve later dates only for the mandatory A2 -> A training transition.
+            // Ordinary lessons can use earlier free dates without a chronological lock.
+            if (sinif === "A" && buDersSinif === "A2" && kalanSonraki > 0) {
+              const later = havuz.filter(g => g > gun && !candDays.includes(g)).length;
+              if (later < kalanSonraki) continue;
             }
             const allOnDay = [...tumAktif, ...taslak].filter(d => d.ders_tarihi === gun);
             const dayOcc = allOnDay.length;
@@ -4275,27 +4266,37 @@
             if (!sadeceAktifGunler && dayOcc > 0) continue; // Boş gün açma sadece aktif günlerde yer yoksa
             const minGap = candDays.length ? Math.min(...candDays.map(pg => Math.abs(gunFarki(pg, gun)))) : 3;
 
-            const gunMaksOto = (sinavOncesiCuma && gun === sinavOncesiCuma)
-              ? MAKS_OTO_SAAT_ADAY
-              : Math.min(maksSaatKapasite, MAKS_OTO_SAAT_ADAY);
+            const gunMaksOto = Math.min(maksSaatKapasite, MAKS_OTO_SAAT_ADAY);
             for (const saat of saatListesi) {
               if (uygunSaatSet.size && !uygunSaatSet.has(saat)) continue;
               const ayniSaat = allOnDay.filter(d => String(d.baslangic_saati).slice(0, 5) === saat);
               if (ayniSaat.some(d => String(d.aday_id) === String(adayId))) continue;
               if (haftaSonuSubeEngeliVarMi(gun, adaySubeKodu(aday), false)) continue;
               if (subeYolCakismasiVarMi(gun, saat, adaySubeKodu(aday))) continue;
-              const _sonUcDersMi = dersNo >= Math.max(1, hedefToplam - 2);
-              const _saatteIlk2Var = ayniSaat.some(d => adayDersSirasiBul(d, taslak) <= 2);
-              let maxCap = gunMaksOto;
-              if (_sonUcDersMi && !_saatteIlk2Var && ayniSaat.length >= 1) {
-                if (isDisParkurSaat(saat) && disParkurDersUygunMu(aday, dersNo)) maxCap = 4;
-                else if (!isDisParkurSaat(saat)) maxCap = Math.max(maxCap, 3);
-              }
+              const probe = { aday_id: adayId, ders_tarihi: gun, baslangic_saati: saat, asama: buDersSinif };
+              const timeline = [...mevcutAktif, ...taslak, probe].sort(dersSaatKarsilastir);
+              const gercekSira = timeline.indexOf(probe) + 1;
+              // Inserting an earlier lesson must not turn an existing outside lesson into lesson 1,
+              // or move an A-stage lesson ahead of the initial A2 stage.
+              if (timeline.some((d, i) => isDisParkurSaat(d.baslangic_saati) && !disParkurDersUygunMu(aday, i + 1))) continue;
+              if (sinif === "A" && timeline.some((d, i) => i < a2SinirGenel ? normalizeAsama(d.asama) !== "A2" : normalizeAsama(d.asama) === "A2")) continue;
+              const _sonUcDersMi = gercekSira >= Math.max(1, hedefToplam - 2);
+              const _erkenPartnerVar = ayniSaat.some(d => adayDersSirasiBul(d, taslak) < Math.max(1, adayToplamHedef(d.aday_id) - 2));
+              let maxCap = Math.min(gunMaksOto, 2);
+              if (_sonUcDersMi && !_erkenPartnerVar) maxCap = isDisParkurSaat(saat) ? 4 : 3;
+              // Backfilling an earlier date can shift a previously chosen lesson into
+              // the first four; never leave that shifted lesson in a three-person slot.
+              if (timeline.some((d, i) => {
+                if (i + 1 >= Math.max(1, hedefToplam - 2)) return false;
+                const occupancy = [...tumAktif, ...taslak, probe].filter(x => x.ders_tarihi === d.ders_tarihi
+                  && String(x.baslangic_saati).slice(0, 5) === String(d.baslangic_saati).slice(0, 5)).length;
+                return occupancy > 2;
+              })) continue;
               if (ayniSaat.length >= maxCap) continue;
               if (sadeceTekKisiEslestir && ayniSaat.length !== 1) continue;
               if (sadeceTekKisiEslestir && hedefGun && Math.abs(gunFarki(gun, hedefGun)) >= 5) continue;
 
-              if (!disParkurDersUygunMu(aday, dersNo) && isDisParkurSaat(saat)) continue;
+              if (!disParkurDersUygunMu(aday, gercekSira) && isDisParkurSaat(saat)) continue;
 
               let bilmeyenCeza = 0;
               if (bilmeyenIlk2CakismaVarMi(aday, gun, saat, taslak)) continue; // İlk 2 derste bilmeyen adaylar ASLA çakışmaz
@@ -4309,7 +4310,7 @@
                 bilmeyenCeza += 9500; // Birlikte Planla: arkadaşıyla aynı saat önceliği
               }
 
-              const motor = uygunMotorSec(buDersSinif, gun, saat, ilkA2MotorId, taslak, !sabitMotor || sinif === "A");
+              const motor = uygunMotorSec(buDersSinif, gun, saat, ilkA2MotorId, taslak, !sabitMotor || (sinif === "A" && buDersSinif === "A2"));
               if (!motor) continue;
 
               let score = 0;
@@ -4434,13 +4435,11 @@
         const aSinifiMinGun = (sinif === "A" && dersNo > a2SinirGenel && mevcutA2Gunler.length)
           ? mevcutA2Gunler[mevcutA2Gunler.length - 1]
           : "";
-        const oncekiMinGun = oncekiDersGunler.length ? oncekiDersGunler[oncekiDersGunler.length - 1] : "";
-        const minGunSiniri = (aSinifiMinGun && oncekiMinGun)
-          ? (aSinifiMinGun > oncekiMinGun ? aSinifiMinGun : oncekiMinGun)
-          : (aSinifiMinGun || oncekiMinGun || "");
+        const minGunSiniri = aSinifiMinGun;
+
 
         const mevcutDisSay = [...mevcutAktif, ...taslak].filter(d => isDisParkurSaat(d.baslangic_saati) || d.ders_tipi === "Dış Parkur").length;
-        const hedefGun = geriHedefTarihler[idx] || "";
+        const hedefGun = geriHedefTarihler[sinif === "A" && dersNo <= a2SinirGenel ? idx : geriHedefTarihler.length - 1 - idx] || "";
         const disParkurIzinli = (mevcutDisSay < 2) && disParkurDersUygunMu(aday, dersNo);
         const slotAra = (saatler, havuz, tekEs = false) => enIyiSlotSec(saatler, buDersSinif, ilkA2MotorId, dersNo, isLastLesson, minGunSiniri, kalanSonraki, havuz, hedefGun, tekEs);
         let secim = null;
@@ -7614,7 +7613,7 @@
               const _ehK = mevcutEhliyetBilgisi(a.notlar);
               const _ksK = _ehK.kaldiSinavTarihi || "";
               const _ksayK = Math.max(1, _ehK.kaldiSayisi || 1);
-              const _ekSayiK = state.dersler.filter(d => String(d.aday_id) === String(a.id) && d.durum !== "İPTAL EDİLDİ" && (d.ders_tipi === "Sınav Sonrası" || (_ksK && String(d.ders_tarihi || "") > _ksK))).length || _ehK.ekDersVerildi || 0;
+              const _ekSayiK = sinavSonrasiEkDersSayisi(a.id);
               return `<div style="margin-top:5px;">
                 <span class="tag ${_ekSayiK > 0 ? "tag-warn" : "tag-err"}" style="font-size:9.5px;">${_ekSayiK > 0 ? `Sınav Tekrarı • ${_ekSayiK} Ders Atandı` : `${_ksayK}. Sınavdan Kaldı • Ek Ders Bekliyor`}</span>
               </div>
@@ -8156,6 +8155,21 @@
     };
     // === /V26 UI ACTIONS ===
 
+    // Only explicitly marked lessons after a failed exam belong to the repeat cycle.
+    function sinavSonrasiEkDersler(adayId, dersListesi = state.dersler) {
+      const a = adayBul(adayId);
+      if (!a) return [];
+      const eh = mevcutEhliyetBilgisi(a.notlar);
+      const sinav = String(eh.kaldiSinavTarihi || "").slice(0, 10);
+      if (!sinav) return [];
+      return dersListesi.filter(d => String(d.aday_id) === String(adayId)
+        && String(d.ders_tarihi || "").slice(0, 10) > sinav
+        && (d.ders_tipi === "Sınav Sonrası" || /\[EK_DERS\]/i.test(String(d.notlar || ""))));
+    }
+    function sinavSonrasiEkDersSayisi(adayId, dersListesi = state.dersler) {
+      return sinavSonrasiEkDersler(adayId, dersListesi).filter(d => d.durum !== "İPTAL EDİLDİ").length;
+    }
+
     function renderProfil(adayId) {
       const a = adayBul(adayId);
       if (!a) return;
@@ -8165,18 +8179,10 @@
       const _kaldiMi = adayKaldiMi(a);
       const _sSonuc = state.sinavSonucMap[String(a.id)] || eh.sinavSonuc || "";
       const _kaldiSinav = eh.kaldiSinavTarihi || (_kaldiMi ? (adaySinavTarihi(a) || "") : "");
-      const _explicitEkSet = new Set(dList.filter(d => d.ders_tipi === "Sınav Sonrası" || String(d.notlar || "").includes("[EK_DERS]")).map(d => String(d.id)));
-      let _sinavSonrasiIds = new Set(_explicitEkSet);
-      if (!_sinavSonrasiIds.size && _kaldiSinav) {
-        const _ekAdet = Math.max(0, Number(eh.ekDersVerildi) || 0);
-        if (_ekAdet > 0) {
-          const _after = dList.filter(d => String(d.ders_tarihi || "") > _kaldiSinav);
-          _after.slice(-_ekAdet).forEach(d => _sinavSonrasiIds.add(String(d.id)));
-        }
-      }
-      const _sinavSonrasiDersler = dList.filter(d => _sinavSonrasiIds.has(String(d.id)));
-      const _ilkEgitimDersleri = dList.filter(d => !_sinavSonrasiIds.has(String(d.id)));
-      const _aktifSinavSonrasi = _sinavSonrasiDersler.filter(d => d.durum !== "İPTAL EDİLDİ").length;
+      const _sinavSonrasiDersler = sinavSonrasiEkDersler(a.id, dList);
+      const _sinavSonrasiSet = new Set(_sinavSonrasiDersler);
+      const _ilkEgitimDersleri = dList.filter(d => !_sinavSonrasiSet.has(d));
+      const _aktifSinavSonrasi = sinavSonrasiEkDersSayisi(a.id, dList);
       const geldi = aktifDers.filter(d => d.durum === "GELDİ").length;
       const gelmedi = aktifDers.filter(d => d.durum === "GELMEDİ").length;
       const hedef = adayToplamHedef(a.id);
@@ -8186,7 +8192,7 @@
       const onayli = Boolean(state.programOnayMap[String(a.id)]) && aktifDers.length > 0;
       const _kaldiNo = Math.max(1, eh.kaldiSayisi || 1);
       const _quietExamLine = _kaldiMi
-        ? `<div class="p-quiet-exam is-fail">${_kaldiNo}. sınavdan kaldı${_kaldiSinav ? ` (${isoToTr(_kaldiSinav).slice(0,5)})` : ""} • ${_aktifSinavSonrasi > 0 ? `${_aktifSinavSonrasi} ek ders` : (eh.ekDersVerildi > 0 ? `${eh.ekDersVerildi} ek ders` : "ek ders bekliyor")}${(adaySinavTarihi(a) && adaySinavTarihi(a) !== _kaldiSinav) ? ` • Yeni sınav: ${isoToTr(adaySinavTarihi(a)).slice(0,5)}` : ""}</div>`
+        ? `<div class="p-quiet-exam is-fail">${_kaldiNo}. sınavdan kaldı${_kaldiSinav ? ` (${isoToTr(_kaldiSinav).slice(0,5)})` : ""} • ${_aktifSinavSonrasi > 0 ? `${_aktifSinavSonrasi} ek ders` : "ek ders bekliyor"}${(adaySinavTarihi(a) && adaySinavTarihi(a) !== _kaldiSinav) ? ` • Yeni sınav: ${isoToTr(adaySinavTarihi(a)).slice(0,5)}` : ""}</div>`
         : (_sSonuc === "GECTI"
           ? `<div class="p-quiet-exam">${adaySinavTarihi(a) ? `${isoToTr(adaySinavTarihi(a)).slice(0,5)} geçti` : "Sınavı geçti"}</div>`
           : (adaySinavTarihi(a) ? `<div class="p-quiet-exam">Sınav: ${isoToTr(adaySinavTarihi(a))}</div>` : ""));
@@ -8250,9 +8256,9 @@
       };
       if (!dList.length) {
         $("pDersGecmisiListe").innerHTML = `<div class="sub">Henüz ders kaydı yok.</div>`;
-      } else if (_sinavSonrasiDersler.length > 0) {
+      } else if (_kaldiMi || _sinavSonrasiDersler.length > 0) {
         $("pDersGecmisiListe").innerHTML = `
-          <div class="sub" style="font-weight:800;color:#fcd34d;margin:4px 0 6px;">Sınav Sonrası Dersleri (${_sinavSonrasiDersler.length})</div>
+          <div class="sub" style="font-weight:800;color:#fcd34d;margin:4px 0 6px;">Sınav Sonrası Dersleri (${_aktifSinavSonrasi})</div>
           ${_sinavSonrasiDersler.map((d, i) => _dersSatirHtml(d, i, true)).join("")}
           ${_ilkEgitimDersleri.length ? `
           <details style="margin-top:10px;border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:7px 10px;background:rgba(15,23,42,0.45);">
@@ -10172,7 +10178,7 @@
           const k = kalanlar[i];
           const ehK = mevcutEhliyetBilgisi(k.notlar);
           const ksT = ehK.kaldiSinavTarihi || String(adaySinavTarihi(k) || "").slice(0, 10);
-          const ekSayi = state.dersler.filter(d => String(d.aday_id) === String(k.id) && d.durum !== "İPTAL EDİLDİ" && (d.ders_tipi === "Sınav Sonrası" || (ksT && String(d.ders_tarihi || "") > ksT))).length || ehK.ekDersVerildi || 0;
+          const ekSayi = sinavSonrasiEkDersSayisi(k.id);
           ctx.fillStyle = "#0f172a"; ctx.font = "bold 13.5px -apple-system, sans-serif";
           ctx.fillText(`${i + 1}. ${k.ad_soyad}`, pad + 30 + colW + 16, y + i * 36 + 12);
           ctx.fillStyle = "#991b1b"; ctx.font = "11.5px -apple-system, sans-serif";
@@ -10255,7 +10261,7 @@
           const telHref = String(a.telefon || "").replace(/[^0-9+]/g, "");
           const ehK = mevcutEhliyetBilgisi(a.notlar);
           const ksT = ehK.kaldiSinavTarihi || String(adaySinavTarihi(a) || "").slice(0, 10);
-          const ekSayi = state.dersler.filter(d => String(d.aday_id) === String(a.id) && d.durum !== "İPTAL EDİLDİ" && (d.ders_tipi === "Sınav Sonrası" || (ksT && String(d.ders_tarihi || "") > ksT))).length || ehK.ekDersVerildi || 0;
+          const ekSayi = sinavSonrasiEkDersSayisi(a.id);
           const yeniSinav = String(adaySinavTarihi(a) || "").slice(0, 10);
           const kNo = Math.max(1, ehK.kaldiSayisi || 1);
           const ekBadge = ekSayi > 0

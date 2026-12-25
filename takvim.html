@@ -560,7 +560,7 @@
     const s = String((m && (m.sinif || m.ehliyet_sinifi)) || (a && a.ehliyet_sinifi) || "").toUpperCase();
     const v = String((m && (m.vites_tipi || m.vites)) || "").toUpperCase();
     if (s.includes("A1")) return { k: "A1", lbl: "A1" };
-    if (s.includes("A2") && (v.includes("OTO") || s.includes("OTO"))) return { k: "A2O", lbl: "A2O" };
+    if (s.includes("A2") && (v.includes("OTO") || s.includes("OTO"))) return { k: "A2O", lbl: "A2_OTO" };
     if (s.includes("A2")) return { k: "A2", lbl: "A2" };
     if (s === "A" || s.startsWith("A ")) return { k: "A", lbl: "A" };
     return { k: "A2", lbl: s || "A2" };
@@ -588,6 +588,42 @@
       groups[h].push(d);
     });
     return { list, groups, hours: Object.keys(groups).sort() };
+  }
+
+  const CALENDAR_HOURS = ["15:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
+  function availableDayHours(iso, hours) {
+    const date = new Date(iso + "T12:00:00");
+    if (date.getDay() === 0 || date.getDay() === 6 || getExamDatesSet().has(iso)) return hours;
+    return [...new Set([...hours, ...CALENDAR_HOURS])].sort();
+  }
+  function lessonSlotError(d, iso, hour, endHour = addHour(hour)) {
+    if (getExamDatesSet().has(iso)) return "Sınav günü ders atanamaz.";
+    const start = String(hour).slice(0, 5), end = String(endHour).slice(0, 5);
+    if (!start || !end || end <= start) return "Bitiş saati başlangıçtan sonra olmalı.";
+    const active = dersler.filter(x => String(x.id) !== String(d.id || "")
+      && String(x.ders_tarihi).slice(0, 10) === iso && x.durum !== "İPTAL EDİLDİ");
+    const overlaps = active.filter(x => String(x.baslangic_saati).slice(0, 5) < end
+      && String(x.bitis_saati || addHour(x.baslangic_saati)).slice(0, 5) > start);
+    if (overlaps.some(x => String(x.aday_id) === String(d.aday_id))) return "Adayın bu saatte başka dersi var.";
+    const plate = String((motorMap[d.motosiklet_id] || {}).plaka || "").replace(/\s+/g, "").toUpperCase();
+    if (d.motosiklet_id && overlaps.some(x => String(x.motosiklet_id) === String(d.motosiklet_id)
+      || (plate && String((motorMap[x.motosiklet_id] || {}).plaka || "").replace(/\s+/g, "").toUpperCase() === plate)))
+      return "Bu saat motosiklet/plaka için dolu. Başka saat seçin.";
+    const capacity = start === "15:00" || start === "16:00" ? 4 : 3;
+    // Check each segment, not just the start time, for edited double-length lessons.
+    const points = [start, ...overlaps.map(x => String(x.baslangic_saati).slice(0, 5)).filter(t => t > start && t < end)];
+    if (points.some(t => overlaps.filter(x => String(x.baslangic_saati).slice(0, 5) <= t
+      && String(x.bitis_saati || addHour(x.baslangic_saati)).slice(0, 5) > t).length >= capacity))
+      return "Bu saatin kişi kapasitesi dolu.";
+    return "";
+  }
+  function canMoveTo(iso, hour) {
+    const d = dersler.find(x => String(x.id) === String(moveLessonId));
+    return Boolean(d && !(String(d.ders_tarihi).slice(0, 10) === iso && String(d.baslangic_saati).slice(0, 5) === hour)
+      && !lessonSlotError(d, iso, hour));
+  }
+  function offerMoveHere(iso, hour) {
+    showCtxMenu(16, 100, null, iso, hour);
   }
 
   function matchSearch(d) {
@@ -658,8 +694,8 @@
           html += '<div class="wknd-badge">' + (isExam ? "Direksiyon<br>Sınavı<br>Kapalı" : "Hafta<br>Sonu") + '</div>';
         } else {
           html += '<div class="slots">';
-          hours.forEach((h) => {
-            const arr = groups[h];
+          (moveLesson ? availableDayHours(iso, hours) : hours).forEach((h) => {
+            const arr = groups[h] || [];
             const hasDis = arr.some((d) => String(d.notlar || "").toUpperCase().includes("DIŞ") || String(d.tur || "").toUpperCase().includes("OZEL"));
             html += '<div class="slot-box' + (hasDis ? " dis-box" : "") + '" data-iso="' + iso + '" data-hour="' + h + '">';
             arr.forEach((d) => {
@@ -681,8 +717,8 @@
               html += '</div>';
             });
             // Green empty drop box below 1-person slot in Move Mode
-            if (moveLesson && arr.length === 1 && arr[0].aday_id !== moveAdayId && !isWknd) {
-              html += '<div class="empty-green-row" data-drop-iso="' + iso + '" data-drop-hour="' + h + '">+ Buraya taşı (2. kişi)</div>';
+            if (moveLesson && !isWknd && canMoveTo(iso, h)) {
+              html += '<div class="empty-green-row" data-drop-iso="' + iso + '" data-drop-hour="' + h + '">+ ' + esc(h) + ' Adayı buraya taşı</div>';
             }
             html += '</div>';
           });
@@ -710,7 +746,7 @@
     document.querySelectorAll(".empty-green-row").forEach((el) => {
       el.addEventListener("click", (e) => {
         e.stopPropagation();
-        moveLessonTo(el.dataset.dropIso, el.dataset.dropHour);
+        offerMoveHere(el.dataset.dropIso, el.dataset.dropHour);
       });
     });
 
@@ -748,7 +784,8 @@
   }
 
   function renderSpotlight(iso) {
-    const { list, groups, hours } = buildDayGroups(iso);
+    const { list, groups, hours: existingHours } = buildDayGroups(iso);
+    const hours = availableDayHours(iso, existingHours);
     const moveLesson = moveLessonId ? dersler.find((x) => x.id === moveLessonId) : null;
     const moveAdayId = moveLesson ? moveLesson.aday_id : null;
 
@@ -760,7 +797,7 @@
       html = '<div style="text-align:center;color:#64748b;font-size:13px;padding:24px 0;">Bu günde planlı ders yok.</div>';
     } else {
       hours.forEach((h) => {
-        const arr = groups[h];
+        const arr = groups[h] || [];
         html += '<div class="sp-group">';
         arr.forEach((d) => {
           const a = adayMap[d.aday_id] || {};
@@ -780,14 +817,18 @@
           html += '<button type="button" class="mini-btn del" data-act="del" data-id="' + esc(d.id) + '">Sil</button>';
           html += '</div></div>';
         });
-        if (moveLesson && arr.length === 1 && arr[0].aday_id !== moveAdayId) {
-          html += '<div class="sp-empty-green" data-drop-iso="' + iso + '" data-drop-hour="' + h + '">+ Boş alt satır → Buraya taşı (2. kişi)</div>';
+        if (moveLesson && canMoveTo(iso, h)) {
+          html += '<div class="sp-empty-green" data-drop-iso="' + iso + '" data-drop-hour="' + h + '">+ ' + esc(h) + ' Adayı buraya taşı</div>';
         }
+        if (!moveLesson) html += '<button type="button" class="sp-empty-green" data-add-hour="' + h + '">+ ' + h + ' Ders Ekle / Double Ders</button>';
         html += '</div>';
       });
     }
 
     $("spBody").innerHTML = html;
+    $("spBody").querySelectorAll("[data-add-hour]").forEach(b => {
+      b.onclick = () => { openLessonModal(null, iso); $("lmStart").value = b.dataset.addHour; $("lmEnd").value = addHour(b.dataset.addHour); };
+    });
     $("spBody").querySelectorAll("[data-act='move']").forEach((b) => {
       b.onclick = () => { moveLessonId = b.dataset.id; toast("Taşıma modu açıldı. Yeşil boş saate veya sağ tıkla 3. kişiye taşı."); closeSpotlight(); renderCalendar(); };
     });
@@ -797,8 +838,8 @@
     $("spBody").querySelectorAll("[data-act='del']").forEach((b) => {
       b.onclick = () => deleteLesson(b.dataset.id);
     });
-    $("spBody").querySelectorAll(".sp-empty-green").forEach((el) => {
-      el.onclick = () => moveLessonTo(el.dataset.dropIso, el.dataset.dropHour);
+    $("spBody").querySelectorAll(".sp-empty-green[data-drop-iso]").forEach((el) => {
+      el.onclick = () => offerMoveHere(el.dataset.dropIso, el.dataset.dropHour);
     });
   }
 
@@ -810,11 +851,11 @@
     const count = (groups[hour] || []).length;
 
     let html = '<div class="ctx-head"><b>' + trDateLabel(iso) + ' • ' + esc(hour) + ' (' + count + ' kişi)</b><span>' + esc(a.ad_soyad || "") + '</span></div>';
-    if (moveLessonId && moveLessonId !== lessonId) {
+    if (moveLessonId && moveLessonId !== lessonId && canMoveTo(iso, hour)) {
       const mLesson = dersler.find((r) => r.id === moveLessonId);
       const ma = mLesson ? (adayMap[mLesson.aday_id] || {}) : {};
-      html += '<button type="button" class="ctx-item green" id="ctxMoveHere">+ ' + (count + 1) + '. Kişi Olarak Buraya Taşı (' + esc(ma.ad_soyad || "") + ')</button>';
-    } else {
+      html += '<button type="button" class="ctx-item green" id="ctxMoveHere">+ ' + 'Adayı buraya taşı (' + esc(ma.ad_soyad || "") + ')</button>';
+    } else if (d) {
       html += '<button type="button" class="ctx-item" id="ctxStartMove">⇄ Bu Dersi Taşı</button>';
       html += '<button type="button" class="ctx-item" id="ctxEdit">✎ Düzenle / Motor Değiştir</button>';
       html += '<button type="button" class="ctx-item red" id="ctxDel">🗑 Dersi Sil</button>';
@@ -844,13 +885,16 @@
     if (!moveLessonId) return;
     const d = dersler.find((r) => r.id === moveLessonId);
     if (!d) return;
+    const invalid = lessonSlotError(d, iso, hour);
+    if (invalid) { toast(invalid); return; }
     const endH = addHour(hour);
-    const { error } = await db.from("dersler").update({
+    const { data, error } = await db.from("dersler").update({
       ders_tarihi: iso,
       baslangic_saati: hour + ":00",
       bitis_saati: endH + ":00"
-    }).eq("id", d.id);
+    }).eq("id", d.id).select("id");
     if (error) { toast("Taşıma hatası: " + error.message); return; }
+    if (!data || !data.length) { toast("Ders kaydedilemedi; oturum ve yetkinizi kontrol edin."); return; }
     moveLessonId = null;
     toast("Ders taşındı: " + trDateLabel(iso) + " " + hour);
     await loadAll();
@@ -907,13 +951,18 @@
       durum: $("lmDurum").value,
       notlar: $("lmNot").value.trim()
     };
+    if (payload.durum !== "İPTAL EDİLDİ") {
+      const invalid = lessonSlotError({ ...payload, id: editingLessonId }, payload.ders_tarihi, payload.baslangic_saati, payload.bitis_saati);
+      if (invalid) { toast(invalid); return; }
+    }
     let res;
     if (editingLessonId) {
-      res = await db.from("dersler").update(payload).eq("id", editingLessonId);
+      res = await db.from("dersler").update(payload).eq("id", editingLessonId).select("id");
     } else {
-      res = await db.from("dersler").insert(payload);
+      res = await db.from("dersler").insert(payload).select("id");
     }
     if (res.error) { toast("Kayıt hatası: " + res.error.message); return; }
+    if (!res.data || !res.data.length) { toast("Ders kaydedilemedi; oturum ve yetkinizi kontrol edin."); return; }
     $("lessonModalBackdrop").classList.add("hidden");
     toast(editingLessonId ? "Ders güncellendi." : "Ders eklendi.");
     await loadAll();
