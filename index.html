@@ -2008,25 +2008,32 @@
       </div>
     </section>
 
-    <!-- SINAV GÖREVLERİ -->
+    <!-- SINAV GÖREVLERİ (SADELEŞTİRİLMİŞ) -->
     <section id="view-sinav-gorevleri" class="view-section hidden">
       <div class="card">
         <div class="card-head">
           <span class="card-title">Sınava Hazır Adaylar</span>
           <span class="tag tag-warn" id="sgSaatUcretRozet" style="display:none;">380 TL/Saat</span>
         </div>
-        <div>
-          <label>Sınav Tarihi (Sadece Hafta Sonu)</label>
+        <div style="margin-bottom:8px;">
+          <label>Sınav Tarihi</label>
           <select id="sgHaftaSonuSec" onchange="sgHaftaSonuDegisti(this.value)"></select>
           <input type="date" id="sgTarih" style="display:none;" />
         </div>
-        <div class="row" style="margin-top:8px;gap:6px;">
-          <button type="button" class="btn btn-sm btn-blue" style="flex:1;" onclick="openView('sinav-manuel')">📋 Sınav Listesi (Manuel)</button>
-          <button type="button" class="btn btn-sm btn-green" style="flex:1;" onclick="openView('sinav-sonuclari')">✅ Sınav Sonuçları</button>
+        <div id="sgAdaySecimList" style="margin-top:6px;"></div>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button type="button" class="btn btn-green" style="flex:1;" onclick="sinavListesiPngPaylas($('sgTarih').value,'planli')">Planlı PNG</button>
+          <button type="button" class="btn btn-amber" id="btnSgEkle" style="flex:1;">Görevi Kaydet</button>
         </div>
-        <details style="margin-top:8px;border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:7px 10px;background:rgba(15,23,42,0.55);">
-          <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#cbd5e1;">Görev & Ücret Ayarları</summary>
-          <div class="grid-2" style="margin-top:8px;">
+        <details style="margin-top:10px;border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:7px 10px;background:rgba(15,23,42,0.5);">
+          <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#cbd5e1;">Diğer İşlemler</summary>
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            <button type="button" class="btn btn-sm btn-blue" style="flex:1;" onclick="openView('sinav-manuel')">Manuel Liste</button>
+            <button type="button" class="btn btn-sm btn-green" style="flex:1;" onclick="openView('sinav-sonuclari')">Sınav Sonuçları</button>
+            <button type="button" class="btn btn-sm" style="flex:1;" onclick="sinavListesiPngPaylas($('sgTarih').value,'plansiz')">Plansız PNG</button>
+          </div>
+          <div id="sgCanliOzet" class="sub" style="margin:8px 0 6px 0;"></div>
+          <div class="grid-2" style="margin-top:6px;">
             <div>
               <label>Görev Süresi</label>
               <select id="sgTur">
@@ -2039,17 +2046,10 @@
             <div><label>Mesai Saat Ücreti (TL)</label><input type="number" id="sgSaatUcretInput" value="380" min="0" step="10" /></div>
           </div>
         </details>
-        <div id="sgAdaySecimList" style="margin-top:10px;"></div>
-        <div id="sgCanliOzet" class="sub" style="margin:10px 0;"></div>
-        <div class="grid-2" style="margin-bottom:8px;">
-          <button type="button" class="btn btn-blue" onclick="sinavListesiPngPaylas($('sgTarih').value,'plansiz')">📄 Plansız Gönder (PNG)</button>
-          <button type="button" class="btn btn-green" onclick="sinavListesiPngPaylas($('sgTarih').value,'planli')">🗓️ Planlı Gönder (PNG)</button>
-        </div>
-        <button type="button" class="btn btn-amber" id="btnSgEkle" style="width:100%;">Sınav Görevini Kaydet</button>
-      </div>
-      <div class="card">
-        <div class="card-title" style="margin-bottom:8px;">Kayıtlı Sınav Görevlerim</div>
-        <div id="sgListe"></div>
+        <details style="margin-top:8px;border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:7px 10px;background:rgba(15,23,42,0.5);">
+          <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#cbd5e1;">Kayıtlı Sınav Görevlerim</summary>
+          <div id="sgListe" style="margin-top:8px;"></div>
+        </details>
       </div>
     </section>
 
