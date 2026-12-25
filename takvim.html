@@ -322,6 +322,13 @@
 .v91-badge.a1 { background: #dcfce7; color: #15803d; }
 .v91-badge.err { background: #fee2e2; color: #b91c1c; }
 .v91-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+
+.modal-card { background: #ffffff; color: #0f172a; border-radius: 14px; max-height: 88vh; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(15,23,42,0.35); border: 1px solid #cbd5e1; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; }
+.modal-head h3 { margin: 0; font-size: 16px; font-weight: 800; color: #0f172a; }
+.modal-body { padding: 14px 16px; overflow-y: auto; }
+.icon-btn { border: 1px solid #cbd5e1; background: #fff; color: #0f172a; width: 32px; height: 32px; border-radius: 8px; font-size: 18px; line-height: 1; cursor: pointer; font-weight: 700; }
+
 .v91-wide-modal { max-width: min(920px, 95vw) !important; width: 100%; }
 
 </style>
@@ -632,7 +639,7 @@
   let session = null;
   let currentYear = new Date().getFullYear();
   let currentMonth = new Date().getMonth();
-  let adaylar = [], motorlar = [], dersler = [], sinavlar = [];
+  let adaylar = [], motorlar = [], dersler = [], sinavlar = [], kurslar = [];
   let adayMap = {}, motorMap = {};
   let searchQuery = "";
   let moveLessonId = null;
@@ -1351,11 +1358,12 @@
     if (!session) return;
     const uid = session.user.id;
     $("syncStatus").textContent = "Senkronlanıyor...";
-    const [rA, rM, rD, rS] = await Promise.all([
+    const [rA, rM, rD, rS, rK] = await Promise.all([
       db.from("adaylar").select("*").eq("kullanici_id", uid).order("ad_soyad", { ascending: true }),
       db.from("motosikletler").select("*").eq("kullanici_id", uid),
       db.from("dersler").select("*").eq("kullanici_id", uid).order("ders_tarihi", { ascending: true }),
-      db.from("sinav_gorevleri").select("*").eq("kullanici_id", uid).order("sinav_tarihi", { ascending: true })
+      db.from("sinav_gorevleri").select("*").eq("kullanici_id", uid).order("sinav_tarihi", { ascending: true }),
+      db.from("kurs_kayitlari").select("*").eq("kullanici_id", uid)
     ]);
     if (rA.error || rM.error || rD.error) {
       $("syncStatus").textContent = "Bağlantı hatası";
@@ -1366,6 +1374,7 @@
     motorlar = rM.data || [];
     dersler = rD.data || [];
     sinavlar = rS.data || [];
+    kurslar = (rK && rK.data) ? rK.data : [];
     adayMap = {}; adaylar.forEach((a) => { adayMap[a.id] = a; });
     motorMap = {}; motorlar.forEach((m) => { motorMap[m.id] = m; });
     const now = new Date();

@@ -1,4 +1,4 @@
-const CACHE_NAME = "motosiklet-derslerim-v92";
+const CACHE_NAME = "motosiklet-derslerim-v93";
 const SHELL_ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
