@@ -2530,6 +2530,21 @@
         };
         const m = msg.match(/Could not find the '([^']+)' column/i);
         if (m && m[1] && Object.prototype.hasOwnProperty.call(clean, m[1])) {
+          const isAssignedInitialBike =
+            table === "kurs_kayitlari" &&
+            m[1] === "baslangic_motosiklet_id" &&
+            clean[m[1]] !== null &&
+            clean[m[1]] !== undefined &&
+            String(clean[m[1]]).trim() !== "";
+          if (isAssignedInitialBike) {
+            return {
+              data: null,
+              error: {
+                ...res.error,
+                message: "Zorunlu 'kurs_kayitlari.baslangic_motosiklet_id' kolonu veritabanında bulunamadı. Adayın başlangıç motosikleti kaybını önlemek için kayıt durduruldu."
+              }
+            };
+          }
           const optSet = SAFE_OPTIONAL_COLS[table];
           if (optSet && optSet.has(m[1])) {
             if (!unsupportedCols[table]) unsupportedCols[table] = new Set();
@@ -7713,6 +7728,7 @@
       if (state.adayKaydediliyor) return;
       const ad = ($("aAdSoyad").value || "").trim(), tel = ($("aTelefon").value || "").trim();
       const mIdCheck = ($("aMotor")?.value || "").trim();
+      if (state.adayKaydediliyor) { toast("Kayıt işlemi zaten sürüyor, lütfen bekleyin."); return false; }
       if (!ad) { toast("Ad soyad zorunludur."); return false; }
       const eksikler = [];
       if (!tel) eksikler.push("Telefon");
@@ -7765,30 +7781,54 @@
           surus_seviyesi: $("aSeviye").value || "BİLİYOR", baslangic_tarihi: bas, sinav_tarihi: sinav,
           notlar, arsivlendi: false
         });
-        if (aErr) { toast("Aday kaydedilemedi: " + aErr.message); return false; }
-      if (aData) {
+        if (aErr || !aData?.id) {
+          toast("Aday kaydedilemedi: " + (aErr?.message || "Veritabanı kayıt kimliği döndürmedi."));
+          return false;
+        }
+
+        const { data: kData, error: kErr } = await safeDbWrite("kurs_kayitlari", "insert", {
+          kullanici_id: state.user.id, aday_id: aData.id, ehliyet_sinifi: normalizeAsama(sinif),
+          mevcut_asama: normalizeAsama(sinif), toplam_ders_hakki: hedef, kalan_ders_hakki: hedef,
+          baslangic_motosiklet_id: mId, motosiklet_id: mId, durum: "Aktif"
+        });
+        if (kErr || !kData) {
+          const kursErrMsg = kErr?.message || "Kurs kaydı oluşturulamadı.";
+          let rbErrMsg = "";
+          try {
+            const rbRes = await db.from("adaylar").delete().eq("id", aData.id);
+            if (rbRes?.error) rbErrMsg = rbRes.error.message || "Geri alma başarısız.";
+          } catch (rbEx) {
+            rbErrMsg = rbEx?.message || "Geri alma sırasında bağlantı hatası.";
+          }
+          if (!rbErrMsg) {
+            toast(`Kayıt tamamlanamadı (kurs_kayitlari: ${kursErrMsg}). Geçici aday kaydı geri alındı; form bilgileriniz korundu.`);
+          } else {
+            const uyari = `KISMİ KAYIT RİSKİ: '${ad}' (ID: ${aData.id}) adaylar tablosunda oluştu ancak kurs_kayitlari başarısız oldu (${kursErrMsg}). Otomatik geri alma da başarısız oldu (${rbErrMsg}). Lütfen adaylar tablosundaki yarım kaydı kontrol edip silin veya tamamlayın. Form bilgileriniz korundu.`;
+            toast(uyari);
+            if ($("genelModalBaslik") && $("genelModalGovde") && $("genelModal")) {
+              $("genelModalBaslik").textContent = "Kısmi Kayıt Uyarısı";
+              $("genelModalGovde").innerHTML = `<div class="sub" style="color:#fca5a5;line-height:1.5;">${escHtml(uyari)}</div>`;
+              $("genelModal").classList.remove("hidden");
+            }
+          }
+          return false;
+        }
+
+        // Her iki tablo da başarılı: yalnızca şimdi uygulama durumunu güncelle ve formu temizle
         aData.baslangic_tarihi = aData.baslangic_tarihi || bas;
         aData.sinav_tarihi = aData.sinav_tarihi || sinav;
         state.adaylar.push(aData);
+        state.kursKayitlari.unshift(kData);
         state.seciliAdayId = aData.id;
         state.takvimDersEkleAdayId = null;
         state.takvimDegistirDersId = null;
         aktifAdayBarGuncelle();
-      }
 
-      const { data: kData, error: kErr } = await safeDbWrite("kurs_kayitlari", "insert", {
-        kullanici_id: state.user.id, aday_id: aData.id, ehliyet_sinifi: normalizeAsama(sinif),
-        mevcut_asama: normalizeAsama(sinif), toplam_ders_hakki: hedef, kalan_ders_hakki: hedef,
-        baslangic_motosiklet_id: mId, motosiklet_id: mId, durum: "Aktif"
-      });
-      if (kErr) toast("Motosiklet/kurs kaydı uyarısı: " + kErr.message);
-      if (kData) state.kursKayitlari.unshift(kData);
-
-      if (state.user && typeof saveLocalDataCache === "function") saveLocalDataCache(state.user.id);
-      $("adayEkleKutusu").classList.add("hidden");
-      $("aAdSoyad").value = ""; $("aTelefon").value = ""; $("aNot").value = "";
-      bekleyenBannerGuncelle();
-      toast(bekletModu ? `${ad} beklemeye alınarak kaydedildi.` : `${ad} kaydedildi (7 ders hedefi).`);
+        if (state.user && typeof saveLocalDataCache === "function") saveLocalDataCache(state.user.id);
+        $("adayEkleKutusu").classList.add("hidden");
+        $("aAdSoyad").value = ""; $("aTelefon").value = ""; $("aNot").value = "";
+        bekleyenBannerGuncelle();
+        toast(bekletModu ? `${ad} beklemeye alınarak kaydedildi.` : `${ad} kaydedildi (7 ders hedefi).`);
         if (bekletModu) renderAdaylar();
         else if (otoPlan === "manuel") adayTakvimdenDersEkle(aData.id);
         else if (otoPlan) planlamaAdayAc(aData.id);
@@ -11824,7 +11864,7 @@ Onaylıyor musunuz?`)) return;
         const tel = String(a.telefon || "").replace(/\D/g, "");
         if (tel.length >= 10) {
           const waTel = tel.startsWith("90") ? tel : (tel.startsWith("0") ? "9" + tel : "90" + tel);
-          const msg = encodeURIComponent(`Tebrikler ${a.ad_soyad || ""}! ${isoToTr(tarih)} tarihli motosiklet direksiyon sınavını başarıyla geçtiniz. 🏍️🎉`);
+          const msg = encodeURIComponent(typeof window.sinavTebrikMesajiOlustur === "function" ? window.sinavTebrikMesajiOlustur(a) : `🎉 Tebrikler ${String(a.ad_soyad || "").trim().split(/\s+/)[0] || ""}!`);
           try { window.open(`https://wa.me/${waTel}?text=${msg}`, "_blank", "noopener"); } catch (_e) {}
           toast("✓ Geçti kaydedildi — WhatsApp mesajı açılıyor.");
         } else {
