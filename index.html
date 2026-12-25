@@ -11769,14 +11769,20 @@ Onaylıyor musunuz?`)) return;
           const mm = smAdayMotorCoz(it.adayId);
           const plk = it.plaka && it.plaka !== "Plakasız" ? it.plaka : mm.plaka;
           const a = adayBul(it.adayId);
-          const son = (state.sinavSonucMap && state.sinavSonucMap[String(it.adayId)]) || (a ? mevcutEhliyetBilgisi(a.notlar).sinavSonuc : "") || "";
+          const son = it.sonuc || (state.sinavSonucMap && state.sinavSonucMap[String(it.adayId)]) || (a ? mevcutEhliyetBilgisi(a.notlar).sinavSonuc : "") || "";
           const gectiOn = son === "GECTI";
-          const kaldiOn = son === "KALDI" || (a && adayKaldiMi(a));
-          const rowBg = gectiOn ? "rgba(6,78,59,0.28)" : (kaldiOn ? "rgba(127,29,29,0.28)" : "rgba(15,23,42,0.72)");
+          const kaldiOn = !gectiOn && (son === "KALDI" || (a && adayKaldiMi(a)));
+          const rowBg = gectiOn ? "rgba(6,78,59,0.22)" : (kaldiOn ? "rgba(127,29,29,0.22)" : "rgba(15,23,42,0.72)");
+          const rowBd = gectiOn ? "rgba(16,185,129,0.45)" : (kaldiOn ? "rgba(239,68,68,0.45)" : "rgba(148,163,184,0.18)");
+          const rowOp = (gectiOn || kaldiOn) ? "opacity:0.55;" : "";
+          const nameColor = gectiOn ? "#a7f3d0" : (kaldiOn ? "#fecaca" : "#f8fafc");
+          const badge = gectiOn
+            ? ` <span style="font-size:10px;font-weight:800;color:#6ee7b7;margin-left:4px;">✓ GEÇTİ${it.wpGonderildi ? " • WP" : ""}</span>`
+            : (kaldiOn ? ` <span style="font-size:10px;font-weight:800;color:#fca5a5;margin-left:4px;">✕ KALDI</span>` : "");
           return `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border-radius:10px;border:1px solid rgba(148,163,184,0.18);background:${rowBg};margin-bottom:6px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border-radius:10px;border:1px solid ${rowBd};background:${rowBg};${rowOp}margin-bottom:6px;">
               <div style="min-width:0;flex:1;">
-                <div style="font-size:14px;font-weight:800;color:#f8fafc;">${escHtml(it.saat || "08:30")} • ${escHtml(it.ad)}</div>
+                <div style="font-size:14px;font-weight:800;color:${nameColor};${gectiOn || kaldiOn ? "text-decoration:line-through;" : ""}">${escHtml(it.saat || "08:30")} • ${escHtml(it.ad)}${badge}</div>
                 <div style="font-size:12px;color:#93c5fd;margin-top:2px;">${escHtml(plk)}</div>
               </div>
               <div style="display:flex;gap:5px;flex-shrink:0;">
@@ -11858,21 +11864,46 @@ Onaylıyor musunuz?`)) return;
     window.smSonucIsaretle = async (adayId, tarih, durum) => {
       const a = adayBul(adayId);
       if (!a) return;
+      const smList = smVeriOku();
+      const smItem = smList.find(x => x.tarih === tarih && String(x.adayId) === String(adayId));
+      const zatenGecti = (smItem && smItem.sonuc === "GECTI") || (state.sinavSonucMap && state.sinavSonucMap[String(adayId)] === "GECTI");
+
       if (durum === "gecen") {
-        if (typeof sinavGectiIsaretle === "function") await sinavGectiIsaretle(adayId, tarih);
-        else { state.sinavSonucMap = state.sinavSonucMap || {}; state.sinavSonucMap[String(adayId)] = "GECTI"; }
+        if (zatenGecti) {
+          const tekrar = typeof confirm === "function" ? confirm(`${a.ad_soyad || "Aday"} zaten GEÇTİ olarak işaretlendi. Tebrik mesajını WhatsApp'ta tekrar açmak istiyor musunuz?`) : false;
+          if (!tekrar) return;
+        }
+        state.sinavSonucMap = state.sinavSonucMap || {};
+        state.sinavSonucMap[String(adayId)] = "GECTI";
+        if (typeof saveLocal === "function") saveLocal("moto_ssonuc", state.sinavSonucMap);
+        if (smItem) { smItem.sonuc = "GECTI"; smVeriYaz(smList); }
+        renderSinavManuel();
+        if (!zatenGecti && typeof sinavGectiIsaretle === "function") await sinavGectiIsaretle(adayId, tarih);
         const tel = String(a.telefon || "").replace(/\D/g, "");
         if (tel.length >= 10) {
+          if (smItem) { smItem.wpGonderildi = true; smVeriYaz(smList); renderSinavManuel(); }
           const waTel = tel.startsWith("90") ? tel : (tel.startsWith("0") ? "9" + tel : "90" + tel);
           const msg = encodeURIComponent(typeof window.sinavTebrikMesajiOlustur === "function" ? window.sinavTebrikMesajiOlustur(a) : `🎉 Tebrikler ${String(a.ad_soyad || "").trim().split(/\s+/)[0] || ""}!`);
-          try { window.open(`https://wa.me/${waTel}?text=${msg}`, "_blank", "noopener"); } catch (_e) {}
-          toast("✓ Geçti kaydedildi — WhatsApp mesajı açılıyor.");
+          const isIos = /iPhone|iPad|iPod/i.test((typeof navigator !== "undefined" && navigator.userAgent) || "");
+          toast("✓ Geçti kaydedildi — WhatsApp açılıyor.");
+          try {
+            if (isIos) {
+              // iOS PWA'da boş beyaz SFSafariViewController penceresi bırakmamak için doğrudan WhatsApp şeması
+              window.location.href = `whatsapp://send?phone=${waTel}&text=${msg}`;
+            } else {
+              window.open(`https://wa.me/${waTel}?text=${msg}`, "_blank", "noopener");
+            }
+          } catch (_e) {}
         } else {
           toast("✓ Geçti kaydedildi (telefon kayıtlı olmadığı için WhatsApp açılamadı).");
         }
       } else {
+        state.sinavSonucMap = state.sinavSonucMap || {};
+        state.sinavSonucMap[String(adayId)] = "KALDI";
+        if (typeof saveLocal === "function") saveLocal("moto_ssonuc", state.sinavSonucMap);
+        if (smItem) { smItem.sonuc = "KALDI"; smItem.wpGonderildi = false; smVeriYaz(smList); }
+        renderSinavManuel();
         if (typeof adayKaldiIsaretle === "function") await adayKaldiIsaretle(adayId, tarih);
-        else { state.sinavSonucMap = state.sinavSonucMap || {}; state.sinavSonucMap[String(adayId)] = "KALDI"; }
         toast("✗ Kaldı kaydedildi — aday Kalanlar bölümüne taşındı.");
       }
       renderSinavManuel();
