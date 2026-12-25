@@ -8165,8 +8165,17 @@
       const _kaldiMi = adayKaldiMi(a);
       const _sSonuc = state.sinavSonucMap[String(a.id)] || eh.sinavSonuc || "";
       const _kaldiSinav = eh.kaldiSinavTarihi || (_kaldiMi ? (adaySinavTarihi(a) || "") : "");
-      const _sinavSonrasiDersler = dList.filter(d => d.ders_tipi === "Sınav Sonrası" || (_kaldiSinav && String(d.ders_tarihi || "") > _kaldiSinav));
-      const _ilkEgitimDersleri = dList.filter(d => !_sinavSonrasiDersler.includes(d));
+      const _explicitEkSet = new Set(dList.filter(d => d.ders_tipi === "Sınav Sonrası" || String(d.notlar || "").includes("[EK_DERS]")).map(d => String(d.id)));
+      let _sinavSonrasiIds = new Set(_explicitEkSet);
+      if (!_sinavSonrasiIds.size && _kaldiSinav) {
+        const _ekAdet = Math.max(0, Number(eh.ekDersVerildi) || 0);
+        if (_ekAdet > 0) {
+          const _after = dList.filter(d => String(d.ders_tarihi || "") > _kaldiSinav);
+          _after.slice(-_ekAdet).forEach(d => _sinavSonrasiIds.add(String(d.id)));
+        }
+      }
+      const _sinavSonrasiDersler = dList.filter(d => _sinavSonrasiIds.has(String(d.id)));
+      const _ilkEgitimDersleri = dList.filter(d => !_sinavSonrasiIds.has(String(d.id)));
       const _aktifSinavSonrasi = _sinavSonrasiDersler.filter(d => d.durum !== "İPTAL EDİLDİ").length;
       const geldi = aktifDers.filter(d => d.durum === "GELDİ").length;
       const gelmedi = aktifDers.filter(d => d.durum === "GELMEDİ").length;
@@ -8177,7 +8186,7 @@
       const onayli = Boolean(state.programOnayMap[String(a.id)]) && aktifDers.length > 0;
       const _kaldiNo = Math.max(1, eh.kaldiSayisi || 1);
       const _quietExamLine = _kaldiMi
-        ? `<div class="p-quiet-exam is-fail">${_kaldiSinav ? `${isoToTr(_kaldiSinav).slice(0,5)} kaldı` : `${_kaldiNo}. sınavda kaldı`} • ${_aktifSinavSonrasi > 0 ? `${_aktifSinavSonrasi} ek ders` : (eh.ekDersVerildi > 0 ? `${eh.ekDersVerildi} ek ders` : "ek ders bekliyor")}${(adaySinavTarihi(a) && adaySinavTarihi(a) !== _kaldiSinav) ? ` • Yeni sınav: ${isoToTr(adaySinavTarihi(a)).slice(0,5)}` : ""}</div>`
+        ? `<div class="p-quiet-exam is-fail">${_kaldiNo}. sınavdan kaldı${_kaldiSinav ? ` (${isoToTr(_kaldiSinav).slice(0,5)})` : ""} • ${_aktifSinavSonrasi > 0 ? `${_aktifSinavSonrasi} ek ders` : (eh.ekDersVerildi > 0 ? `${eh.ekDersVerildi} ek ders` : "ek ders bekliyor")}${(adaySinavTarihi(a) && adaySinavTarihi(a) !== _kaldiSinav) ? ` • Yeni sınav: ${isoToTr(adaySinavTarihi(a)).slice(0,5)}` : ""}</div>`
         : (_sSonuc === "GECTI"
           ? `<div class="p-quiet-exam">${adaySinavTarihi(a) ? `${isoToTr(adaySinavTarihi(a)).slice(0,5)} geçti` : "Sınavı geçti"}</div>`
           : (adaySinavTarihi(a) ? `<div class="p-quiet-exam">Sınav: ${isoToTr(adaySinavTarihi(a))}</div>` : ""));
@@ -8243,12 +8252,15 @@
         $("pDersGecmisiListe").innerHTML = `<div class="sub">Henüz ders kaydı yok.</div>`;
       } else if (_sinavSonrasiDersler.length > 0) {
         $("pDersGecmisiListe").innerHTML = `
-          <div class="sub" style="font-weight:800;color:#cbd5e1;margin:4px 0 6px;">İlk Eğitim Dersleri (${_ilkEgitimDersleri.length})</div>
-          ${_ilkEgitimDersleri.map((d, i) => _dersSatirHtml(d, i, false)).join("")}
-          <div style="margin-top:12px;padding-top:8px;border-top:1px dashed rgba(245,158,11,0.45);">
-            <div class="sub" style="font-weight:800;color:#fcd34d;margin-bottom:6px;">Sınav Sonrası Dersleri (${_sinavSonrasiDersler.length})</div>
-            ${_sinavSonrasiDersler.map((d, i) => _dersSatirHtml(d, i, true)).join("")}
-          </div>`;
+          <div class="sub" style="font-weight:800;color:#fcd34d;margin:4px 0 6px;">Sınav Sonrası Dersleri (${_sinavSonrasiDersler.length})</div>
+          ${_sinavSonrasiDersler.map((d, i) => _dersSatirHtml(d, i, true)).join("")}
+          ${_ilkEgitimDersleri.length ? `
+          <details style="margin-top:10px;border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:7px 10px;background:rgba(15,23,42,0.45);">
+            <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#cbd5e1;">Geçmiş Eğitim Dersleri (${_ilkEgitimDersleri.length})</summary>
+            <div style="margin-top:8px;">
+              ${_ilkEgitimDersleri.map((d, i) => _dersSatirHtml(d, i, false)).join("")}
+            </div>
+          </details>` : ""}`;
       } else {
         $("pDersGecmisiListe").innerHTML = dList.map((d, i) => _dersSatirHtml(d, i, false)).join("");
       }
@@ -10371,7 +10383,8 @@
           asama: sinif,
           ders_tipi: "Normal",
           durum: "PLANLANDI",
-          birim_ucret: Number(state.ayarlar.normal_ders_ucreti) || 380
+          birim_ucret: Number(state.ayarlar.normal_ders_ucreti) || 380,
+          notlar: "[EK_DERS]"
         });
       }
       if (!eklenen.length) { toast("Uygun iş günü bulunamadı."); return; }
