@@ -11884,7 +11884,11 @@ Onaylıyor musunuz?`)) return;
       const mm = smAdayMotorCoz(adayId);
       const list = smVeriOku();
       if (list.some(x => x.tarih === tarih && String(x.adayId) === String(adayId))) {
-        return toast("Bu aday zaten bugünkü listelerde ekli.");
+        const kalanList = list.filter(x => !(x.tarih === tarih && String(x.adayId) === String(adayId)));
+        smVeriYaz(kalanList);
+        toast(`${a.ad_soyad} sınav listesinden çıkarıldı.`);
+        renderSinavManuel();
+        return;
       }
       const buListe = list.filter(x => x.tarih === tarih && (Number(x.listeNo) || 1) === listeNo);
       if (buListe.length >= 10) {

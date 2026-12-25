@@ -530,6 +530,73 @@
 
 <div id="toastBox" class="toast hidden"></div>
 
+<!-- v91 ADAYLAR LISTESI MODALI -->
+<div id="adayListModalBackdrop" class="modal-backdrop hidden">
+  <div class="modal-card v91-wide-modal">
+    <div class="modal-head">
+      <h3>Adaylar</h3>
+      <button type="button" class="icon-btn" id="alClose">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="search" id="alSearch" placeholder="Ad soyad veya telefon ara..." style="width:100%;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;margin-bottom:8px;" />
+      <div class="v91-filter-bar" id="alStatusBar">
+        <button type="button" class="v91-chip active" data-st="aktif">Aktif</button>
+        <button type="button" class="v91-chip" data-st="gecti">Geçen</button>
+        <button type="button" class="v91-chip" data-st="kaldi">Kalan</button>
+        <button type="button" class="v91-chip" data-st="arsiv">Arşiv</button>
+      </div>
+      <div class="v91-filter-bar" id="alClassBar">
+        <button type="button" class="v91-chip active" data-cl="ALL">Tüm Sınıflar</button>
+        <button type="button" class="v91-chip" data-cl="A1">A1</button>
+        <button type="button" class="v91-chip" data-cl="A2">A2 Manuel</button>
+        <button type="button" class="v91-chip" data-cl="A2_OTO">A2 Otomatik</button>
+        <button type="button" class="v91-chip" data-cl="A">A</button>
+      </div>
+      <div id="alSummary" style="font-size:12px;color:#475569;margin-bottom:8px;font-weight:700;"></div>
+      <div id="alList" class="v91-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- v91 ADAY PROFILI MODALI -->
+<div id="adayProfilModalBackdrop" class="modal-backdrop hidden">
+  <div class="modal-card v91-wide-modal">
+    <div class="modal-head">
+      <h3 id="apTitle">Aday Profili</h3>
+      <button type="button" class="icon-btn" id="apClose">×</button>
+    </div>
+    <div class="modal-body" id="apBody"></div>
+  </div>
+</div>
+
+<!-- v91 MOTOSIKLETLER MODALI -->
+<div id="motorListModalBackdrop" class="modal-backdrop hidden">
+  <div class="modal-card v91-wide-modal">
+    <div class="modal-head">
+      <h3>Motosikletler</h3>
+      <button type="button" class="icon-btn" id="mlClose">×</button>
+    </div>
+    <div class="modal-body">
+      <div id="mlList" class="v91-list"></div>
+      <hr style="margin:14px 0;border:none;border-top:1px solid #e2e8f0;" />
+      <h4 style="margin:0 0 8px;">Yeni Motosiklet Ekle</h4>
+      <form id="mlForm" class="v91-row">
+        <input type="text" id="mlPlaka" placeholder="Plaka (34 ABC 123)" required style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;" />
+        <input type="text" id="mlMarka" placeholder="Marka" required style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;" />
+        <input type="text" id="mlModel" placeholder="Model" required style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;" />
+        <select id="mlSinif" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
+          <option value="A1">A1</option>
+          <option value="A2" selected>A2 Manuel</option>
+          <option value="A2_OTO">A2 Otomatik</option>
+          <option value="A">A</option>
+        </select>
+        <button type="submit" class="t-btn btn-add" id="mlSaveBtn">+ Kaydet</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+
 <script>
 (function () {
   const SUPABASE_URL = "https://czcdjofdywwtswbhoqqm.supabase.co";
@@ -1699,71 +1766,6 @@
 })();
 </script>
 
-<!-- v91 ADAYLAR LISTESI MODALI -->
-<div id="adayListModalBackdrop" class="modal-backdrop hidden">
-  <div class="modal-card v91-wide-modal">
-    <div class="modal-head">
-      <h3>Adaylar</h3>
-      <button type="button" class="icon-btn" id="alClose">×</button>
-    </div>
-    <div class="modal-body">
-      <input type="search" id="alSearch" placeholder="Ad soyad veya telefon ara..." style="width:100%;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;margin-bottom:8px;" />
-      <div class="v91-filter-bar" id="alStatusBar">
-        <button type="button" class="v91-chip active" data-st="aktif">Aktif</button>
-        <button type="button" class="v91-chip" data-st="gecti">Geçen</button>
-        <button type="button" class="v91-chip" data-st="kaldi">Kalan</button>
-        <button type="button" class="v91-chip" data-st="arsiv">Arşiv</button>
-      </div>
-      <div class="v91-filter-bar" id="alClassBar">
-        <button type="button" class="v91-chip active" data-cl="ALL">Tüm Sınıflar</button>
-        <button type="button" class="v91-chip" data-cl="A1">A1</button>
-        <button type="button" class="v91-chip" data-cl="A2">A2 Manuel</button>
-        <button type="button" class="v91-chip" data-cl="A2_OTO">A2 Otomatik</button>
-        <button type="button" class="v91-chip" data-cl="A">A</button>
-      </div>
-      <div id="alSummary" style="font-size:12px;color:#475569;margin-bottom:8px;font-weight:700;"></div>
-      <div id="alList" class="v91-list"></div>
-    </div>
-  </div>
-</div>
-
-<!-- v91 ADAY PROFILI MODALI -->
-<div id="adayProfilModalBackdrop" class="modal-backdrop hidden">
-  <div class="modal-card v91-wide-modal">
-    <div class="modal-head">
-      <h3 id="apTitle">Aday Profili</h3>
-      <button type="button" class="icon-btn" id="apClose">×</button>
-    </div>
-    <div class="modal-body" id="apBody"></div>
-  </div>
-</div>
-
-<!-- v91 MOTOSIKLETLER MODALI -->
-<div id="motorListModalBackdrop" class="modal-backdrop hidden">
-  <div class="modal-card v91-wide-modal">
-    <div class="modal-head">
-      <h3>Motosikletler</h3>
-      <button type="button" class="icon-btn" id="mlClose">×</button>
-    </div>
-    <div class="modal-body">
-      <div id="mlList" class="v91-list"></div>
-      <hr style="margin:14px 0;border:none;border-top:1px solid #e2e8f0;" />
-      <h4 style="margin:0 0 8px;">Yeni Motosiklet Ekle</h4>
-      <form id="mlForm" class="v91-row">
-        <input type="text" id="mlPlaka" placeholder="Plaka (34 ABC 123)" required style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;" />
-        <input type="text" id="mlMarka" placeholder="Marka" required style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;" />
-        <input type="text" id="mlModel" placeholder="Model" required style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;" />
-        <select id="mlSinif" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
-          <option value="A1">A1</option>
-          <option value="A2" selected>A2 Manuel</option>
-          <option value="A2_OTO">A2 Otomatik</option>
-          <option value="A">A</option>
-        </select>
-        <button type="submit" class="t-btn btn-add" id="mlSaveBtn">+ Kaydet</button>
-      </form>
-    </div>
-  </div>
-</div>
 
 </body>
 </html>
