@@ -1,0 +1,2243 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Aylık Takvim">
+<meta name="theme-color" content="#0f172a">
+<title>Motosiklet Derslerim — Aylık Takvim</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  html, body { background: #eef2f6; color: #0f172a; min-height: 100vh; }
+  .hidden { display: none !important; }
+
+  /* TOPBAR */
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: #0f172a; color: #f8fafc; min-height: 56px; padding: 8px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    box-shadow: 0 2px 10px rgba(15,23,42,0.25);
+  }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .brand-title { font-size: 16.5px; font-weight: 800; white-space: nowrap; }
+  .brand-title span { color: #fbbf24; }
+  .branch {
+    background: #1e293b; border: 1px solid #334155; color: #e2e8f0;
+    padding: 4px 10px; border-radius: 7px; font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .month-nav {
+    display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700;
+    background: #1e293b; padding: 4px 8px; border-radius: 9px; border: 1px solid #334155; white-space: nowrap;
+  }
+  .nav-btn {
+    background: transparent; border: none; color: #f8fafc; font-size: 15px; font-weight: 800;
+    width: 26px; height: 26px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .nav-btn:hover { background: #334155; }
+  .search-wrap {
+    display: flex; align-items: center; gap: 6px;
+    background: #ffffff; border: 1.5px solid #38bdf8;
+    border-radius: 8px; padding: 4px 10px; width: 250px; max-width: 100%;
+  }
+  .search-wrap input {
+    border: none; outline: none; width: 100%; font-size: 12px; font-weight: 600; color: #0f172a; background: transparent;
+  }
+  .search-clear {
+    border: none; background: #e2e8f0; color: #475569; border-radius: 50%;
+    width: 18px; height: 18px; font-size: 11px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+  }
+  .top-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .stats-pill {
+    background: #1e293b; border: 1px solid #334155; color: #cbd5e1;
+    font-size: 10.8px; font-weight: 700; padding: 5px 9px; border-radius: 8px; white-space: nowrap;
+  }
+  .stats-pill b { color: #fbbf24; }
+  .t-btn {
+    border: none; border-radius: 8px; font-weight: 800; font-size: 11px; padding: 6px 10px;
+    cursor: pointer; white-space: nowrap; transition: opacity .15s;
+  }
+  .t-btn:hover { opacity: .9; }
+  .btn-wp { background: #16a34a; color: #ffffff; }
+  .btn-wp-alt { background: #0f766e; color: #ffffff; }
+  .btn-add { background: #f59e0b; color: #0f172a; font-size: 11.5px; }
+  .btn-ghost { background: #1e293b; color: #e2e8f0; border: 1px solid #475569; }
+
+  /* MOVE MODE BANNER */
+  .move-banner {
+    background: #fef2f2; border-bottom: 2px solid #dc2626; padding: 6px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 11.5px;
+    position: sticky; top: 56px; z-index: 35;
+  }
+  .mb-left { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-weight: 800; color: #991b1b; }
+  .mb-pill { padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+  .mb-red { background: #dc2626; color: #ffffff; }
+  .mb-green { background: #16a34a; color: #ffffff; }
+  .mb-blue { background: #1d4ed8; color: #ffffff; }
+  .mb-cancel {
+    background: #ffffff; border: 1.5px solid #dc2626; color: #dc2626;
+    font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 7px; cursor: pointer;
+  }
+
+  /* CALENDAR GRID */
+  .cal-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .cal-wrap { padding: 8px 10px 14px; min-width: 1120px; transition: opacity .2s, filter .2s; }
+  .cal-wrap.dimmed { opacity: 0.35; filter: blur(1.5px); pointer-events: none; }
+  .cal-header {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) var(--hs, minmax(0, .38fr)) var(--hs, minmax(0, .38fr)); gap: 5px; margin-bottom: 5px;
+  }
+  .cal-h {
+    text-align: center; font-weight: 800; font-size: 11.5px; color: #1e293b; padding: 5px;
+    background: #dce4ee; border-radius: 6px;
+  }
+  .cal-h.wknd-h { background: #e2e8f0; color: #64748b; font-size: 10.5px; }
+  .week-row {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) var(--hs, minmax(0, .38fr)) var(--hs, minmax(0, .38fr)); gap: 5px; margin-bottom: 5px;
+  }
+  .day-cell {
+    background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px;
+    padding: 4px; min-height: 112px; display: flex; flex-direction: column; gap: 3px;
+    cursor: pointer; transition: border-color .15s, box-shadow .15s;
+  }
+  .day-cell:hover { border-color: #64748b; box-shadow: 0 2px 6px rgba(15,23,42,.08); }
+  .day-cell.today { border: 2px solid #0ea5e9; }
+  .day-cell.day-has-target { border: 1.5px solid #fca5a5; background: #fffafa; }
+  .day-cell.empty { background: #f8fafc; border-color: #e2e8f0; cursor: default; }
+  .day-cell.empty:hover { border-color: #e2e8f0; box-shadow: none; }
+  .day-cell.wknd { background: #f1f5f9; border-color: #cbd5e1; align-items: center; }
+  .day-head {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 2px; border-bottom: 1px solid #e2e8f0;
+  }
+  .day-head-r { display: flex; align-items: center; gap: 3px; }
+  .pre-mini { font-size: 7px; font-weight: 800; color: #1d4ed8; background: #dbeafe; padding: 0 4px; border-radius: 3px; }
+  .day-num { font-size: 11px; font-weight: 800; color: #0f172a; white-space: nowrap; }
+  .day-num.muted { color: #94a3b8; font-weight: 600; }
+  .day-cnt { font-size: 8.5px; font-weight: 800; color: #475569; background: #f1f5f9; padding: 0 5px; border-radius: 999px; }
+  .wknd-badge {
+    margin-top: 18px; text-align: center; font-size: 9px; font-weight: 700; color: #64748b;
+    background: #e2e8f0; padding: 6px 3px; border-radius: 6px; line-height: 1.35; width: 100%;
+  }
+
+  /* SLOTS */
+  .slots { display: flex; flex-direction: column; gap: 2.5px; }
+  .slot-box {
+    border: 1px solid #cbd5e1; border-radius: 5px; background: #f8fafc;
+    padding: 1.5px 2px; display: flex; flex-direction: column; gap: 1px;
+  }
+  .slot-box.dis-box { border-color: #f59e0b; background: #fffdf4; }
+  .slot-row {
+    display: flex; align-items: center; gap: 3px; font-size: 8.6px; line-height: 1.2;
+    white-space: nowrap; overflow: hidden; padding: 1.5px 3px; border-radius: 3.5px;
+    cursor: pointer;
+  }
+  .slot-row:hover { background: #e2e8f0; }
+  .slot-row.target-red {
+    background: #fee2e2; border: 1.5px solid #dc2626; color: #991b1b; font-weight: 800;
+  }
+  .slot-row.search-hit {
+    background: #fef08a; border: 1.5px solid #eab308; color: #713f12; font-weight: 800;
+  }
+  .slot-row.dim-row { opacity: 0.35; }
+  .empty-green-row {
+    margin-top: 1px; padding: 2px 4px; border: 1.5px dashed #16a34a; border-radius: 3.5px;
+    background: #dcfce7; color: #14532d; font-size: 7.5px; font-weight: 800; text-align: center;
+    cursor: pointer;
+  }
+  .empty-green-row:hover { background: #bbf7d0; }
+  .s-bil { font-size: 6.8px; font-weight: 800; padding: 0 3px; border-radius: 2.5px; flex-shrink: 0; background: #fef3c7; color: #92400e; border: 1px solid #d97706; white-space: nowrap; }
+  .sp-row .s-bil { font-size: 11px; padding: 1px 6px; }
+  .s-time {
+    font-size: 7.4px; font-weight: 800; color: #0f172a; background: #e2e8f0;
+    padding: 0 3px; border-radius: 2.5px; flex-shrink: 0; font-variant-numeric: tabular-nums;
+  }
+  .slot-box.dis-box .s-time { background: #fef3c7; color: #92400e; }
+  .slot-row.target-red .s-time { background: #dc2626; color: #ffffff; }
+  .s-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+  .s-name { font-weight: 700; color: #0f172a; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
+  .slot-row.target-red .s-name { color: #991b1b; font-weight: 800; }
+  .s-badge { font-size: 6.8px; font-weight: 800; padding: 0 3px; border-radius: 2.5px; margin-left: auto; flex-shrink: 0; }
+  .s-plate { font-size: 6.8px; font-weight: 600; color: #475569; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .dp-m { background: #0f172a; color: #fde68a; font-size: 6px; font-weight: 800; padding: 0 2.5px; border-radius: 2px; flex-shrink: 0; }
+
+  .c-A1 { background: #dcfce7; color: #166534; }
+  .d-A1 { background: #16a34a; }
+  .c-A2 { background: #fef9c3; color: #854d0e; }
+  .d-A2 { background: #eab308; }
+  .c-A2O { background: #ffedd5; color: #9a3412; }
+  .d-A2O { background: #fb923c; }
+  .c-A { background: #fee2e2; color: #991b1b; }
+  .d-A { background: #dc2626; }
+
+  .footer-bar {
+    padding: 4px 16px 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+    font-size: 10.5px; color: #475569; font-weight: 600;
+  }
+
+  /* BACKDROP & SPOTLIGHT */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.45);
+    z-index: 60; display: flex; align-items: center; justify-content: center; padding: 14px;
+  }
+  .spotlight {
+    width: 680px; max-width: 100%; max-height: 90vh; display: flex; flex-direction: column;
+    background: #ffffff; border: 2px solid #0f172a; border-radius: 18px;
+    box-shadow: 0 28px 70px rgba(15,23,42,0.45); overflow: hidden;
+  }
+  .sp-head {
+    background: #0f172a; color: #f8fafc; padding: 14px 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .sp-title { font-size: 17px; font-weight: 800; }
+  .sp-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+  .sp-actions { display: flex; align-items: center; gap: 7px; }
+  .sp-wp { background: #16a34a; border: none; color: #ffffff; font-size: 11.5px; font-weight: 800; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+  .sp-add { background: #f59e0b; border: none; color: #0f172a; font-size: 11.5px; font-weight: 800; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+  .sp-close { background: #1e293b; border: 1px solid #475569; color: #f8fafc; font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+  .sp-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; background: #f8fafc; overflow-y: auto; }
+  .sp-group {
+    background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px;
+    padding: 5px; display: flex; flex-direction: column; gap: 4px;
+  }
+  .sp-group.sp-dis { border-color: #f59e0b; background: #fffdf5; }
+  .sp-row {
+    display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 7px; font-size: 12.5px; flex-wrap: wrap;
+  }
+  .sp-row.sp-me { background: #fee2e2; border: 1.5px solid #dc2626; color: #991b1b; }
+  .sp-time {
+    background: #e2e8f0; color: #0f172a; font-weight: 800; font-size: 11px;
+    padding: 3px 7px; border-radius: 6px; font-variant-numeric: tabular-nums; flex-shrink: 0;
+  }
+  .sp-dis .sp-time { background: #fef3c7; color: #92400e; }
+  .sp-me .sp-time { background: #dc2626; color: #ffffff; }
+  .sp-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .sp-name { font-weight: 800; color: #0f172a; }
+  .sp-me .sp-name { color: #991b1b; }
+  .sp-badge { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 5px; }
+  .sp-plate { font-size: 11px; font-weight: 600; color: #475569; margin-right: auto; }
+  .sp-dp { background: #0f172a; color: #fde68a; font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 4px; }
+  .sp-row-btns { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+  .mini-btn {
+    border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 10px; font-weight: 700;
+    padding: 3px 7px; border-radius: 6px; cursor: pointer;
+  }
+  .mini-btn:hover { background: #e2e8f0; }
+  .mini-btn.move { border-color: #2563eb; color: #1d4ed8; background: #eff6ff; }
+  .mini-btn.del { border-color: #ef4444; color: #b91c1c; background: #fef2f2; }
+  .sp-empty-green {
+    padding: 7px 10px; border: 1.5px dashed #16a34a; border-radius: 7px;
+    background: #dcfce7; color: #14532d; font-size: 11.5px; font-weight: 800; text-align: center; cursor: pointer;
+  }
+  .sp-empty-green:hover { background: #bbf7d0; }
+  .sp-foot {
+    padding: 10px 16px; background: #ffffff; border-top: 1px solid #e2e8f0;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    font-size: 11px; color: #475569; font-weight: 600;
+  }
+  .sp-week-btn { background: #0f766e; border: none; color: #ffffff; padding: 6px 10px; border-radius: 7px; font-weight: 800; font-size: 11px; cursor: pointer; }
+
+  /* CONTEXT MENU */
+  .ctx-menu {
+    position: fixed; z-index: 80; background: #ffffff; border: 1.5px solid #cbd5e1;
+    border-radius: 12px; box-shadow: 0 18px 45px rgba(15,23,42,.28); width: 250px; overflow: hidden;
+  }
+  .ctx-head { padding: 9px 12px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: 11px; }
+  .ctx-head b { color: #0f172a; display: block; }
+  .ctx-head span { color: #64748b; }
+  .ctx-item {
+    display: block; width: 100%; text-align: left; border: none; background: #ffffff;
+    padding: 10px 12px; font-size: 12px; font-weight: 700; color: #1d4ed8; cursor: pointer;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .ctx-item:hover { background: #eff6ff; }
+  .ctx-item.green { color: #15803d; }
+  .ctx-item.red { color: #b91c1c; }
+  .ctx-item.cancel { color: #475569; font-weight: 600; }
+
+  /* FORM MODAL & LOGIN */
+  .card-modal {
+    width: 420px; max-width: 100%; background: #ffffff; border-radius: 16px;
+    border: 2px solid #0f172a; box-shadow: 0 25px 60px rgba(15,23,42,.35); overflow: hidden;
+  }
+  .cm-head { background: #0f172a; color: #fff; padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; }
+  .cm-head h3 { font-size: 15px; font-weight: 800; }
+  .cm-body { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .fg label { display: block; font-size: 11px; font-weight: 800; color: #334155; margin-bottom: 4px; }
+  .fg input, .fg select, .fg textarea {
+    width: 100%; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 13px; color: #0f172a;
+  }
+  .fg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn-primary {
+    width: 100%; background: #0f172a; color: #fbbf24; border: none; border-radius: 9px;
+    padding: 10px; font-size: 13px; font-weight: 800; cursor: pointer;
+  }
+  .btn-primary:hover { background: #1e293b; }
+
+  /* LOGIN OVERLAY */
+  .login-screen {
+    position: fixed; inset: 0; z-index: 100; background: #0f172a;
+    display: flex; align-items: center; justify-content: center; padding: 18px;
+  }
+  .login-box {
+    width: 380px; max-width: 100%; background: #ffffff; border-radius: 18px; padding: 26px 22px;
+    box-shadow: 0 28px 65px rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 12px;
+  }
+  .login-box h1 { font-size: 20px; font-weight: 800; color: #0f172a; text-align: center; }
+  .login-box h1 span { color: #d97706; }
+  .login-box p { font-size: 12px; color: #64748b; text-align: center; }
+  .login-err { background: #fee2e2; color: #991b1b; font-size: 12px; font-weight: 700; padding: 8px 10px; border-radius: 8px; }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    z-index: 120; background: #0f172a; color: #ffffff; padding: 9px 16px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 700; box-shadow: 0 8px 25px rgba(0,0,0,.3);
+  }
+  @media (max-width: 720px) {
+    .topbar { padding: 8px 10px; gap: 6px; }
+    .search-wrap { width: 100%; order: 3; }
+    .stats-pill { display: none; }
+    .sp-head { padding: 12px; }
+    .sp-title { font-size: 15px; }
+    .move-banner { top: 0; position: relative; }
+  }
+
+/* === v91 READABILITY & MANAGEMENT MODALS === */
+.slot-row .s-name { font-weight: 700 !important; color: #0f172a !important; }
+.slot-row .s-time { font-weight: 800 !important; }
+.slot-row .s-plate { font-weight: 700 !important; color: #334155 !important; }
+.day-num { font-weight: 800 !important; color: #0f172a !important; }
+.sp-name-link { cursor: pointer; text-decoration: underline; text-decoration-color: rgba(37,99,235,0.45); }
+.v91-filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+.v91-chip { padding: 5px 10px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 12px; font-weight: 700; cursor: pointer; }
+.v91-chip.active { background: #1e293b; color: #fff; border-color: #1e293b; }
+.v91-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; max-height: 60vh; overflow-y: auto; padding: 2px; }
+.v91-card { border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; background: #fff; color: #0f172a; cursor: pointer; transition: border-color .15s; }
+.v91-card:hover { border-color: #2563eb; }
+.v91-card h4 { margin: 0 0 4px; font-size: 14px; font-weight: 800; }
+.v91-meta { font-size: 12px; color: #334155; line-height: 1.45; }
+.v91-badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 800; background: #e2e8f0; color: #0f172a; margin-right: 4px; }
+.v91-badge.a2o { background: #dbeafe; color: #1d4ed8; }
+.v91-badge.a { background: #fef3c7; color: #b45309; }
+.v91-badge.a1 { background: #dcfce7; color: #15803d; }
+.v91-badge.err { background: #fee2e2; color: #b91c1c; }
+.v91-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+
+.modal-card { background: #ffffff; color: #0f172a; border-radius: 14px; max-height: 88vh; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(15,23,42,0.35); border: 1px solid #cbd5e1; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; }
+.modal-head h3 { margin: 0; font-size: 16px; font-weight: 800; color: #0f172a; }
+.modal-body { padding: 14px 16px; overflow-y: auto; }
+.icon-btn { border: 1px solid #cbd5e1; background: #fff; color: #0f172a; width: 32px; height: 32px; border-radius: 8px; font-size: 18px; line-height: 1; cursor: pointer; font-weight: 700; }
+
+.v91-wide-modal { max-width: min(920px, 95vw) !important; width: 100%; }
+a.t-btn { text-decoration: none; display: inline-flex; align-items: center; }
+.slot-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.day-wd { display: none; }
+#btnGorunum { display: none; }
+.card-modal { max-height: 92vh; overflow-y: auto; }
+.ap-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+@media (max-width: 720px) {
+  .topbar { position: static; }
+  #btnGorunum { display: inline-block; }
+  body:not(.izgara) .cal-wrap { min-width: 0; }
+  body:not(.izgara) .cal-header { display: none; }
+  body:not(.izgara) .week-row { display: block; margin: 0; }
+  body:not(.izgara) .day-cell { min-height: 0; margin-bottom: 8px; padding: 8px; align-items: stretch; }
+  body:not(.izgara) .day-cell.empty, body:not(.izgara) .day-cell.past-empty { display: none; }
+  body:not(.izgara) .day-wd { display: inline; font-weight: 600; color: #64748b; }
+  body:not(.izgara) .day-num { font-size: 14px; }
+  body:not(.izgara) .day-cnt { font-size: 11px; }
+  body:not(.izgara) .wknd-badge { display: none; }
+  body:not(.izgara) .slot-row { font-size: 13px; padding: 7px 6px; gap: 6px; }
+  body:not(.izgara) .s-time { font-size: 12px; padding: 1px 5px; }
+  body:not(.izgara) .s-badge, body:not(.izgara) .s-plate, body:not(.izgara) .dp-m, body:not(.izgara) .s-bil { font-size: 11px; }
+  body:not(.izgara) .s-dot { width: 8px; height: 8px; }
+  body:not(.izgara) .empty-green-row { font-size: 12px; padding: 8px; }
+  .fg input, .fg select, .fg textarea, #alSearch, #mlForm input, #mlForm select, .search-wrap input { font-size: 16px !important; }
+  .t-btn { min-height: 34px; }
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen" class="login-screen hidden">
+  <form id="loginForm" class="login-box">
+    <h1>Motosiklet <span>Takvim</span></h1>
+    <p>Motosiklet Derslerim hesabınla giriş yap. Tüm derslerin canlı olarak senkronlanır.</p>
+    <div id="loginErr" class="login-err hidden"></div>
+    <div class="fg">
+      <label for="loginEmail">E-posta</label>
+      <input id="loginEmail" type="email" required autocomplete="email" placeholder="ornek@gmail.com">
+    </div>
+    <div class="fg">
+      <label for="loginPass">Şifre</label>
+      <input id="loginPass" type="password" required autocomplete="current-password" placeholder="••••••••">
+    </div>
+    <button type="submit" class="btn-primary" id="loginBtn">Giriş Yap</button>
+  </form>
+</div>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-title">Motosiklet <span>Derslerim</span></div>
+    <span class="branch">Aylık Takvim</span>
+  </div>
+
+  <div class="month-nav">
+    <button type="button" class="nav-btn" id="btnPrevMonth" title="Önceki Ay">‹</button>
+    <span id="monthLabel">Aralık 2026</span>
+    <button type="button" class="nav-btn" id="btnNextMonth" title="Sonraki Ay">›</button>
+  </div>
+
+  <div class="search-wrap">
+    <input type="text" id="searchInput" placeholder="Aday ara (isim, plaka, sınıf)...">
+    <button type="button" class="search-clear hidden" id="searchClear">×</button>
+  </div>
+
+  <div class="top-right">
+    <span class="stats-pill" id="statsPill">Aday: <b>0</b> · Ders: <b>0</b></span>
+    <button type="button" class="t-btn btn-wp" id="btnWeekWp">Haftalık WP</button>
+    <button type="button" class="t-btn btn-wp-alt" id="btnMonthWp">Aylık WP</button>
+    <a class="t-btn btn-ghost" id="btnAnaUygulama" href="index.html">‹ Ana Uygulama</a>
+    <button type="button" class="t-btn btn-ghost" id="btnGorunum">Izgara görünümü</button>
+    <button type="button" class="t-btn btn-ghost" id="btnOpenAdaylar">Adaylar</button>
+    <button type="button" class="t-btn btn-ghost" id="btnOpenMotorlar">Motosikletler</button>
+    <button type="button" class="t-btn btn-add" id="btnAddAday">+ Yeni Aday Ekle</button>
+    <button type="button" class="t-btn btn-ghost" id="btnAddLesson">+ Ders</button>
+    <button type="button" class="t-btn btn-ghost" id="btnRefresh" title="Supabase'den Yenile">↻</button>
+    <button type="button" class="t-btn btn-ghost" id="btnLogout" title="Çıkış">Çıkış</button>
+  </div>
+</header>
+
+<!-- MOVE MODE BANNER -->
+<div id="moveBanner" class="move-banner hidden">
+  <div class="mb-left">
+    <span id="moveLabel">TAŞIMA MODU AKTİF</span>
+    <span class="mb-pill mb-red">Kırmızı = Mevcut dersleri</span>
+    <span class="mb-pill mb-green">Yeşil boş alt satır = + Buraya taşı (2. kişi)</span>
+    <span class="mb-pill mb-blue">Dolu saate sağ tık / uzun bas → 3. kişi ekle</span>
+  </div>
+  <button type="button" class="mb-cancel" id="btnCancelMove">× Taşımayı İptal Et</button>
+</div>
+
+<!-- CALENDAR GRID -->
+<div class="cal-scroll">
+  <div class="cal-wrap" id="calWrap">
+    <div class="cal-header">
+      <div class="cal-h">Pazartesi</div>
+      <div class="cal-h">Salı</div>
+      <div class="cal-h">Çarşamba</div>
+      <div class="cal-h">Perşembe</div>
+      <div class="cal-h">Cuma</div>
+      <div class="cal-h wknd-h">Cmt</div>
+      <div class="cal-h wknd-h">Paz</div>
+    </div>
+    <div id="calGrid"></div>
+  </div>
+</div>
+
+<div class="footer-bar">
+  <span>Hafta içi geniş · Hafta sonu dar · Güne tıkla → Büyütme penceresi açılır · Sağ tık / uzun bas → Taşı &amp; 3. kişi ekle</span>
+  <span id="syncStatus">Bağlanıyor...</span>
+</div>
+
+<!-- DAY SPOTLIGHT MODAL -->
+<div id="spotlightBackdrop" class="modal-backdrop hidden">
+  <div class="spotlight" role="dialog" aria-modal="true">
+    <div class="sp-head">
+      <div>
+        <div class="sp-title" id="spTitle">16 Aralık 2026 • Çarşamba</div>
+        <div class="sp-sub" id="spSub">Toplam 0 ders</div>
+      </div>
+      <div class="sp-actions">
+        <button type="button" class="sp-add" id="spAddBtn">+ Ders Ekle</button>
+        <button type="button" class="sp-wp" id="spWpBtn">Bu Günü WhatsApp'tan Gönder</button>
+        <button type="button" class="sp-close" id="spCloseBtn">× Kapat</button>
+      </div>
+    </div>
+    <div class="sp-body" id="spBody"></div>
+    <div class="sp-foot">
+      <span>Derse tıkla veya sağ tıkla: Taşı / Motor Değiştir / Sil</span>
+      <button type="button" class="sp-week-btn" id="spWeekWpBtn">Bu Haftayı WhatsApp'tan Gönder</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONTEXT MENU -->
+<div id="ctxMenu" class="ctx-menu hidden"></div>
+
+<!-- ADD / EDIT LESSON MODAL -->
+<div id="lessonModalBackdrop" class="modal-backdrop hidden">
+  <div class="card-modal" role="dialog" aria-modal="true">
+    <div class="cm-head">
+      <h3 id="lmTitle">Yeni Ders Ekle</h3>
+      <button type="button" class="sp-close" id="lmClose">×</button>
+    </div>
+    <form id="lessonForm" class="cm-body">
+      <div class="fg">
+        <label for="lmAday">Aday</label>
+        <select id="lmAday" required></select>
+      </div>
+      <div class="fg">
+        <label for="lmMotor">Motosiklet</label>
+        <select id="lmMotor"></select>
+      </div>
+      <div class="fg-row">
+        <div class="fg">
+          <label for="lmDate">Tarih</label>
+          <input id="lmDate" type="date" required>
+        </div>
+        <div class="fg">
+          <label for="lmDurum">Durum</label>
+          <select id="lmDurum">
+            <option value="PLANLANDI">PLANLANDI</option>
+            <option value="GELDİ">GELDİ</option>
+            <option value="GELMEDİ">GELMEDİ</option>
+            <option value="İPTAL EDİLDİ">İPTAL EDİLDİ</option>
+          </select>
+        </div>
+      </div>
+      <div class="fg-row">
+        <div class="fg">
+          <label for="lmStart">Başlangıç Saati</label>
+          <input id="lmStart" type="time" required value="17:00">
+        </div>
+        <div class="fg">
+          <label for="lmEnd">Bitiş Saati</label>
+          <input id="lmEnd" type="time" required value="18:00">
+        </div>
+      </div>
+      <div class="fg">
+        <label for="lmNot">Not (opsiyonel)</label>
+        <textarea id="lmNot" rows="2" placeholder="Varsa not..."></textarea>
+      </div>
+      <button type="submit" class="btn-primary" id="lmSaveBtn">Kaydet</button>
+    </form>
+  </div>
+</div>
+
+<!-- ADD CANDIDATE MODAL -->
+<div id="adayModalBackdrop" class="modal-backdrop hidden">
+  <div class="card-modal" role="dialog" aria-modal="true">
+    <div class="cm-head">
+      <h3>Yeni Aday Ekle</h3>
+      <button type="button" class="sp-close" id="amClose">×</button>
+    </div>
+    <form id="adayForm" class="cm-body">
+      <div class="fg">
+        <label for="amAd">Ad Soyad</label>
+        <input id="amAd" type="text" required placeholder="Örn: Ahmet Yılmaz">
+      </div>
+      <div class="fg-row">
+        <div class="fg">
+          <label for="amTel">Telefon</label>
+          <input id="amTel" type="tel" placeholder="05xx xxx xx xx">
+        </div>
+        <div class="fg">
+          <label for="amSeviye">Sürüş Seviyesi</label>
+          <select id="amSeviye">
+            <option value="BİLİYOR">BİLİYOR</option>
+            <option value="BİLMİYOR">BİLMİYOR</option>
+          </select>
+        </div>
+      </div>
+      <div class="fg-row">
+        <div class="fg">
+          <label for="amMotor">Motosiklet / Sınıf</label>
+          <select id="amMotor"></select>
+        </div>
+        <div class="fg">
+          <label for="amHedef">Ders Sayısı</label>
+          <input id="amHedef" type="number" min="7" max="30" value="7">
+        </div>
+      </div>
+      <div class="fg-row">
+        <div class="fg"><label for="amSube">Şube</label><select id="amSube"><option value="BEYLIKDUZU">Beylikdüzü</option><option value="AVCILAR">Avcılar</option></select></div>
+        <div class="fg"><label for="amEhliyet">Mevcut Ehliyet</label><select id="amEhliyet"><option value="YOK">Ehliyeti Yok</option><option value="B">B</option><option value="A1">A1</option><option value="A2">A2</option></select></div>
+      </div>
+      <div class="fg-row">
+        <div class="fg"><label for="amEsinav">E-Sınav</label><select id="amEsinav"><option value="GECMEDI">Geçmedi</option><option value="GECTI">Geçti</option></select></div>
+        <div class="fg"><label for="amSinavTarih">Sınav Tarihi (opsiyonel)</label><input id="amSinavTarih" type="date"></div>
+      </div>
+      <div class="fg">
+        <label for="amNot">Not (opsiyonel)</label>
+        <textarea id="amNot" rows="2" placeholder="Varsa not..."></textarea>
+      </div>
+      <button type="submit" class="btn-primary" id="amSaveBtn">Adayı Kaydet</button>
+    </form>
+  </div>
+</div>
+
+<div id="toastBox" class="toast hidden"></div>
+
+<!-- v91 ADAYLAR LISTESI MODALI -->
+<div id="adayListModalBackdrop" class="modal-backdrop hidden">
+  <div class="modal-card v91-wide-modal">
+    <div class="modal-head">
+      <h3>Adaylar</h3>
+      <button type="button" class="icon-btn" id="alClose">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="search" id="alSearch" placeholder="Ad soyad veya telefon ara..." style="width:100%;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;margin-bottom:8px;" />
+      <div class="v91-filter-bar" id="alStatusBar">
+        <button type="button" class="v91-chip active" data-st="aktif">Aktif</button>
+        <button type="button" class="v91-chip" data-st="gecti">Geçen</button>
+        <button type="button" class="v91-chip" data-st="kaldi">Kalan</button>
+        <button type="button" class="v91-chip" data-st="arsiv">Arşiv</button>
+      </div>
+      <div class="v91-filter-bar" id="alClassBar">
+        <button type="button" class="v91-chip active" data-cl="ALL">Tüm Sınıflar</button>
+        <button type="button" class="v91-chip" data-cl="A1">A1</button>
+        <button type="button" class="v91-chip" data-cl="A2">A2 Manuel</button>
+        <button type="button" class="v91-chip" data-cl="A2_OTO">A2 Otomatik</button>
+        <button type="button" class="v91-chip" data-cl="A">A</button>
+      </div>
+      <div id="alSummary" style="font-size:12px;color:#475569;margin-bottom:8px;font-weight:700;"></div>
+      <div id="alList" class="v91-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- v91 ADAY PROFILI MODALI -->
+<div id="adayProfilModalBackdrop" class="modal-backdrop hidden">
+  <div class="modal-card v91-wide-modal">
+    <div class="modal-head">
+      <h3 id="apTitle">Aday Profili</h3>
+      <button type="button" class="icon-btn" id="apClose">×</button>
+    </div>
+    <div class="modal-body" id="apBody"></div>
+  </div>
+</div>
+
+<!-- v91 MOTOSIKLETLER MODALI -->
+<div id="motorListModalBackdrop" class="modal-backdrop hidden">
+  <div class="modal-card v91-wide-modal">
+    <div class="modal-head">
+      <h3>Motosikletler</h3>
+      <button type="button" class="icon-btn" id="mlClose">×</button>
+    </div>
+    <div class="modal-body">
+      <div id="mlList" class="v91-list"></div>
+      <hr style="margin:14px 0;border:none;border-top:1px solid #e2e8f0;" />
+      <h4 style="margin:0 0 8px;" id="mlFormTitle">Yeni Motosiklet Ekle</h4>
+      <form id="mlForm" class="v91-row">
+        <input type="text" id="mlPlaka" placeholder="Plaka (34 ABC 123)" required style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;" />
+        <input type="text" id="mlMarka" placeholder="Marka" required style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;" />
+        <input type="text" id="mlModel" placeholder="Model" required style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;" />
+        <select id="mlSinif" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
+          <option value="A1">A1</option>
+          <option value="A2" selected>A2 Manuel</option>
+          <option value="A2_OTO">A2 Otomatik</option>
+          <option value="A">A</option>
+        </select>
+        <button type="submit" class="t-btn btn-add" id="mlSaveBtn">+ Kaydet</button>
+        <button type="button" class="v91-chip hidden" id="mlCancelEdit">Vazgeç</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+<script>
+(function () {
+  const SUPABASE_URL = "https://czcdjofdywwtswbhoqqm.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_rbmrYdq2nM8c8RmqfbKzgQ_SRfHk6E2";
+  const AY_ADLARI = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+  const GUN_ADLARI = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
+
+  if (!window.supabase) {
+    document.getElementById("syncStatus").textContent = "İnternet bağlantısı yok — sayfayı yenileyin.";
+    document.getElementById("calGrid").innerHTML = '<p style="padding:24px;font-weight:700;">Takvim yüklenemedi: internet bağlantısını kontrol edip sayfayı yenileyin.</p>';
+    return;
+  }
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+  });
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+  const pad2 = (n) => (n < 10 ? "0" : "") + n;
+  const toIso = (d) => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  const addHour = (hhmm) => {
+    const p = String(hhmm || "17:00").split(":");
+    const h = (parseInt(p[0], 10) + 1) % 24;
+    return pad2(h) + ":" + (p[1] || "00").slice(0, 2);
+  };
+  const trDateLabel = (iso) => {
+    const p = String(iso || "").split("-");
+    if (p.length !== 3) return iso;
+    return parseInt(p[2], 10) + " " + AY_ADLARI[parseInt(p[1], 10) - 1];
+  };
+  const trFullDate = (iso) => {
+    const p = String(iso || "").split("-");
+    if (p.length !== 3) return iso;
+    const d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+    return parseInt(p[2], 10) + " " + AY_ADLARI[d.getMonth()] + " " + d.getFullYear() + " • " + GUN_ADLARI[d.getDay()];
+  };
+
+  let session = null;
+  let currentYear = new Date().getFullYear();
+  let currentMonth = new Date().getMonth();
+  let adaylar = [], motorlar = [], dersler = [], sinavlar = [], kurslar = [];
+  let adayMap = {}, motorMap = {};
+  let searchQuery = "";
+  let moveLessonId = null;
+  let spotlightIso = null;
+  let editingLessonId = null;
+  let syncTimer = null;
+  let ayarlar = {};
+  let lessonSaving = false, adaySaving = false, editingMotorId = null;
+  let izgaraGorunumu = false;
+
+  // === ORTAK KURALLAR (ana uygulama ile aynı) ===
+  const ETIKET_RE = /\[(EHLİYET|ESINAV|GUNLER|SAATLER|KAYIT|SINAV|DURUM|BEKLET|ADAY_NO|SINAV_SONUC|OGRENDI|KALDI|KALDI_SINAV|EK_DERS_VERILDI|KALDI_SAYI|GRUP|BEC_FAIL|BEC_OK|FOTO_URL|SUBE|PLAKA|EK_DERS)(:[^\]]*)?\]/gi;
+  const etiketler = (t) => String(t || "").match(ETIKET_RE) || [];
+  const temizNot = (t) => String(t || "").replace(ETIKET_RE, "").replace(/\s{2,}/g, " ").trim();
+  const notKur = (eski, metin, degisen) => {
+    let list = etiketler(eski);
+    Object.keys(degisen || {}).forEach((ad) => {
+      list = list.filter((e) => !e.toUpperCase().startsWith("[" + ad + ":"));
+      if (degisen[ad]) list.push("[" + ad + ":" + degisen[ad] + "]");
+    });
+    return list.concat(temizNot(metin) || []).join(" ");
+  };
+  const uidKey = () => (session && session.user && session.user.id) || "anon";
+  const yerelOku = (anahtar, yoksa) => {
+    try { const v = JSON.parse(localStorage.getItem(anahtar + "_" + uidKey())); return v == null ? yoksa : v; } catch (_e) { return yoksa; }
+  };
+  const bugunIso = () => toIso(new Date());
+  const dakika = (s) => { const p = String(s || "").split(":"); return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0); };
+  function motorSinif(m) {
+    if (!m) return "A2";
+    const s = String(m.ehliyet_sinifi || m.sinif_kodu || "A2").toUpperCase();
+    if (s.startsWith("A1")) return "A1";
+    if (s.startsWith("A2") && (String(m.vites_tipi || "").toUpperCase() === "OTOMATIK" || s.includes("OTO"))) return "A2_OTO";
+    if (s.startsWith("A2")) return "A2";
+    if (s.startsWith("A")) return "A";
+    return "A2";
+  }
+  const adayKurs = (id) => kurslar.find((k) => String(k.aday_id) === String(id)) || null;
+  function sabitMotor(id) {
+    const k = adayKurs(id);
+    return (k && (motorMap[k.motosiklet_id] || motorMap[k.baslangic_motosiklet_id])) || null;
+  }
+  // KURAL: Adayın motosikleti asla kendiliğinden değişmez. A sınıfının A2 derslerinde ilk A2 dersindeki motor kalır.
+  function dersMotoru(adayId, sinif) {
+    const s = sabitMotor(adayId);
+    if (s && motorSinif(s) === sinif) return s;
+    const l = aktifDersler().filter((d) => String(d.aday_id) === String(adayId))
+      .sort((a, b) => (String(a.ders_tarihi).slice(0, 10) + String(a.baslangic_saati)).localeCompare(String(b.ders_tarihi).slice(0, 10) + String(b.baslangic_saati)))
+      .map((d) => motorMap[d.motosiklet_id]).filter((m) => m && motorSinif(m) === sinif);
+    return l.find(motorCalisir) || l[0] || null;
+  }
+  const gerekenSinif = (a, sira) => { const sinif = adaySinif(a.id); return (sinif === "A" && sira <= (bilmeyen(a) ? 3 : 2)) ? "A2" : sinif; };
+  function adaySinif(id) {
+    const m = sabitMotor(id);
+    if (m) return motorSinif(m);
+    const k = adayKurs(id);
+    return v91NormSinif(k && k.ehliyet_sinifi);
+  }
+  const subeKod = (a) => /\[SUBE:AVCILAR\]/i.test(String((a && a.notlar) || "")) ? "AVCILAR" : "BEYLIKDUZU";
+  const motorSube = (m) => (yerelOku("moto_motor_sube_v36", {})[String(m.id)] === "AVCILAR" ? "AVCILAR" : "BEYLIKDUZU");
+  const motorCalisir = (m) => !["pasif", "bakimda"].includes(String(m.durum || "Aktif").toLowerCase());
+  const bilmeyen = (a) => String((a && a.surus_seviyesi) || "").toLocaleUpperCase("tr-TR").includes("BİLMİYOR");
+  const ogrendi = (a) => /\[OGRENDI:1\]/i.test(String((a && a.notlar) || "")) || Boolean(yerelOku("moto_ogrendi_v26", {})[String(a && a.id)]);
+  // Saati henüz gelmemiş ders. Geçmiş dersler arşivleme veya motor değişikliğinden etkilenmez.
+  const gelecekte = (d) => {
+    const t = String(d.ders_tarihi || "").slice(0, 10), bugun = bugunIso(), n = new Date();
+    return t > bugun || (t === bugun && dakika(d.baslangic_saati) > n.getHours() * 60 + n.getMinutes());
+  };
+  const aktifDersler = (haricId) => dersler.filter((d) => d.durum !== "İPTAL EDİLDİ" && String(d.id) !== String(haricId || ""));
+  function dersSirasi(adayId, tarih, saat, haricId) {
+    const once = aktifDersler(haricId).filter((d) => String(d.aday_id) === String(adayId)).filter((d) => {
+      const t = String(d.ders_tarihi || "").slice(0, 10);
+      return t < tarih || (t === tarih && dakika(d.baslangic_saati) < dakika(saat));
+    });
+    return once.length + 1;
+  }
+  // "Bilmiyor" adayın ilk 3 dersi programlarda işaretlenir ("Öğrendi" denince kalkar)
+  function bilmeyenNo(d) {
+    const a = d && adayMap[d.aday_id];
+    if (!a || !bilmeyen(a) || ogrendi(a)) return 0;
+    const no = dersSirasi(a.id, String(d.ders_tarihi || "").slice(0, 10), String(d.baslangic_saati || "").slice(0, 5), d.id);
+    return no <= 3 ? no : 0;
+  }
+  const bilmeyenNotu = (d) => { const no = bilmeyenNo(d); return no ? "Bilmeyen " + no + ". ders" : ""; };
+  const disParkurNotu = (d) => ["15:00", "16:00"].includes(String((d && d.baslangic_saati) || "").slice(0, 5)) && subeKod(adayMap[d.aday_id]) !== "AVCILAR" ? "Dış Parkur" : "";
+  // Ders yazmadan / taşımadan önce tek kontrol noktası. hata → yazılmaz, uyarilar → onay istenir.
+  function dersKontrol(o) {
+    const a = adayMap[o.adayId];
+    if (!a) return { hata: "Aday seçin." };
+    if (!o.tarih || !o.saat) return { hata: "Tarih ve saat seçin." };
+    if (!String(a.telefon || "").trim()) return { hata: "Telefon eksik. Aday profilinden tamamlayın." };
+    const saat = String(o.saat).slice(0, 5);
+    const diger = aktifDersler(o.dersId).filter((d) => String(d.ders_tarihi || "").slice(0, 10) === o.tarih);
+    const cakisan = diger.filter((d) => Math.abs(dakika(d.baslangic_saati) - dakika(saat)) < 60);
+    if (cakisan.some((d) => String(d.aday_id) === String(a.id))) return { hata: "Adayın bu saatte zaten dersi var." };
+    const sube = subeKod(a);
+    if (cakisan.filter((d) => subeKod(adayMap[d.aday_id]) === sube).length >= 4) return { hata: "Bu saat dolu (en fazla 4 aday)." };
+    const yol = diger.find((d) => subeKod(adayMap[d.aday_id]) !== sube && Math.abs(dakika(d.baslangic_saati) - dakika(saat)) < 180);
+    if (yol) return { hata: (subeKod(adayMap[yol.aday_id]) === "AVCILAR" ? "Avcılar" : "Beylikdüzü") + " şubesinde " + String(yol.baslangic_saati).slice(0, 5) + " dersi var (yol payı gerekli)." };
+    const sira = dersSirasi(a.id, o.tarih, saat, o.dersId);
+    if (bilmeyen(a) && !ogrendi(a) && sira <= 2 && cakisan.some((d) => {
+      const b = adayMap[d.aday_id];
+      return b && bilmeyen(b) && !ogrendi(b) && dersSirasi(b.id, o.tarih, String(d.baslangic_saati).slice(0, 5), d.id) <= 2;
+    })) return { hata: "İlk 2 dersindeki iki \"Bilmiyor\" adayı aynı saate yazılamaz." };
+
+    const gereken = gerekenSinif(a, sira);
+    const doluId = new Set(cakisan.map((d) => String(d.motosiklet_id || "")));
+    const doluPlaka = new Set(cakisan.map((d) => String((motorMap[d.motosiklet_id] || {}).plaka || "").replace(/\s+/g, "").toUpperCase()).filter(Boolean));
+    const bos = (m) => !doluId.has(String(m.id)) && !doluPlaka.has(String(m.plaka || "").replace(/\s+/g, "").toUpperCase() || "-");
+    const sabit = dersMotoru(a.id, gereken);
+    const etiket = (m) => [m.marka, m.model, m.plaka ? "(" + m.plaka + ")" : ""].filter(Boolean).join(" ");
+    let motor = null;
+    if (sabit) {
+      if (o.motorId && String(o.motorId) !== String(sabit.id)) return { hata: "Adayın motosikleti sabittir: " + etiket(sabit) + ". Başka motosiklete yazılamaz." };
+      if (!motorCalisir(sabit)) return { hata: "Adayın motosikleti " + etiket(sabit) + " pasif veya bakımda. Başka motosiklete yazılmaz." };
+      if (!bos(sabit)) return { hata: "Adayın motosikleti " + etiket(sabit) + " bu saatte başka bir adayda. Başka saat seçin." };
+      motor = sabit;
+    } else if (o.motorId) {
+      motor = motorMap[o.motorId];
+      if (!motor) return { hata: "Motosiklet bulunamadı." };
+      if (!motorCalisir(motor)) return { hata: "Bu motosiklet pasif veya bakımda." };
+      if (motorSinif(motor) !== gereken) return { hata: "Sınıf uyuşmuyor: bu ders " + v91SinifEtiket(gereken) + ", motosiklet " + v91SinifEtiket(motorSinif(motor)) + "." };
+      if (!bos(motor)) return { hata: (motor.plaka || "Motosiklet") + " bu saatte başka bir adayda." };
+    } else {
+      motor = motorlar.find((m) => motorCalisir(m) && motorSinif(m) === gereken && motorSube(m) === sube && bos(m)) || null;
+      if (!motor) return { hata: "Bu saatte boş " + v91SinifEtiket(gereken) + " motosiklet yok." };
+    }
+    const uyarilar = [];
+    const kayitGunu = String(a.baslangic_tarihi || (String(a.notlar || "").match(/\[KAYIT:(\d{4}-\d{2}-\d{2})\]/i) || [])[1] || a.olusturuldu_at || "").slice(0, 10);
+    if (sira === 1 && o.tarih === kayitGunu) uyarilar.push("Bu tarih adayın KAYIT GÜNÜ. İlk ders kayıt gününe yazılmaz.");
+    const gun = new Date(o.tarih + "T12:00:00").getDay();
+    if (gun === 0 || gun === 6) uyarilar.push("Seçilen gün hafta sonu.");
+    if (sinavlar.some((s) => String(s.sinav_tarihi || "").slice(0, 10) === o.tarih)) uyarilar.push("Bu tarihte sınav görevi var.");
+    return { motor, uyarilar };
+  }
+  const uyariOnayi = (k) => !k.uyarilar.length || confirm(k.uyarilar.join("\n") + "\n\nYine de kaydedilsin mi?");
+  // Veritabanında olmayan isteğe bağlı bir sütun varsa onu çıkarıp yeniden dener.
+  async function yaz(tablo, islem, veri, id) {
+    const v = Object.assign({}, veri);
+    for (let i = 0; i < 5; i++) {
+      let q = db.from(tablo);
+      q = islem === "insert" ? q.insert(v).select().single() : q.update(v).eq("id", id);
+      const r = await q;
+      const eksik = r.error && String(r.error.message || "").match(/Could not find the '([^']+)' column/i);
+      if (eksik && ["notlar", "guncel_km", "bakim_araligi_km"].includes(eksik[1]) && eksik[1] in v) {
+        if (eksik[1] === "notlar" && v.notlar) toast("Not alanı veritabanında yok; not kaydedilmedi.");
+        delete v[eksik[1]];
+        continue;
+      }
+      return r;
+    }
+    return { data: null, error: { message: "Kayıt yapılamadı." } };
+  }
+  async function tumSatirlar(sorgu) {
+    const ilk = await sorgu();
+    if (ilk.error || !Array.isArray(ilk.data) || ilk.data.length < 1000) return ilk;
+    let hepsi = ilk.data;
+    for (let bas = 1000; ; bas += 1000) {
+      const r = await sorgu().range(bas, bas + 999);
+      if (r.error) return r;
+      hepsi = hepsi.concat(r.data || []);
+      if ((r.data || []).length < 1000) return { data: hepsi, error: null };
+    }
+  }
+
+
+  function toast(msg) {
+    const el = $("toastBox");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.add("hidden"), 2600);
+  }
+
+  function classKey(m, a) {
+    const s = String((m && (m.sinif || m.ehliyet_sinifi)) || (a && a.ehliyet_sinifi) || "").toUpperCase();
+    const v = String((m && (m.vites_tipi || m.vites)) || "").toUpperCase();
+    if (s.includes("A1")) return { k: "A1", lbl: "A1" };
+    if (s.includes("A2") && (v.includes("OTO") || s.includes("OTO"))) return { k: "A2O", lbl: "A2O" };
+    if (s.includes("A2")) return { k: "A2", lbl: "A2" };
+    if (s === "A" || s.startsWith("A ")) return { k: "A", lbl: "A" };
+    return { k: "A2", lbl: s || "A2" };
+  }
+
+  function getMonthLessons() {
+    const prefix = currentYear + "-" + pad2(currentMonth + 1) + "-";
+    return dersler.filter((d) => String(d.ders_tarihi || "").startsWith(prefix) && d.durum !== "İPTAL EDİLDİ");
+  }
+
+  function getExamDatesSet() {
+    const set = new Set();
+    sinavlar.forEach((s) => { if (s.sinav_tarihi) set.add(String(s.sinav_tarihi).slice(0, 10)); });
+    return set;
+  }
+
+  function buildDayGroups(iso) {
+    const list = dersler
+      .filter((d) => String(d.ders_tarihi || "").slice(0, 10) === iso && d.durum !== "İPTAL EDİLDİ")
+      .sort((a, b) => String(a.baslangic_saati || "").localeCompare(String(b.baslangic_saati || "")));
+    const groups = {};
+    list.forEach((d) => {
+      const h = String(d.baslangic_saati || "").slice(0, 5) || "00:00";
+      if (!groups[h]) groups[h] = [];
+      groups[h].push(d);
+    });
+    return { list, groups, hours: Object.keys(groups).sort() };
+  }
+
+  function matchSearch(d) {
+    if (!searchQuery) return true;
+    const q = searchQuery.toLocaleLowerCase("tr");
+    const a = adayMap[d.aday_id] || {};
+    const m = motorMap[d.motosiklet_id] || {};
+    const ck = classKey(m, a);
+    const hay = [a.ad_soyad, m.plaka, ck.lbl, d.baslangic_saati, d.notlar].join(" ").toLocaleLowerCase("tr");
+    return hay.includes(q);
+  }
+
+  function renderCalendar() {
+    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+    $("monthLabel").textContent = AY_ADLARI[currentMonth] + " " + currentYear + " (" + daysInMonth + " Gün)";
+
+    const mLessons = getMonthLessons();
+    const aktifAdaySay = adaylar.filter((x) => !x.arsivlendi).length;
+    $("statsPill").innerHTML = "Aktif Aday: <b>" + aktifAdaySay + "</b> · Ay Dersi: <b>" + mLessons.length + "</b>";
+
+    const moveLesson = moveLessonId ? dersler.find((x) => x.id === moveLessonId) : null;
+    const moveAdayId = moveLesson ? moveLesson.aday_id : null;
+    if (moveLesson) {
+      const ma = adayMap[moveAdayId] || {};
+      const mm = motorMap[moveLesson.motosiklet_id] || {};
+      const ck = classKey(mm, ma);
+      $("moveLabel").textContent = "TAŞIMA MODU: " + (ma.ad_soyad || "Aday") + " (" + ck.lbl + (mm.plaka ? " · " + mm.plaka : "") + ")";
+      $("moveBanner").classList.remove("hidden");
+    } else {
+      $("moveBanner").classList.add("hidden");
+    }
+
+    const examSet = getExamDatesSet();
+    const todayIso = toIso(new Date());
+    const firstDay = new Date(currentYear, currentMonth, 1);
+    const startWeekday = (firstDay.getDay() + 6) % 7; // Pzt=0..Paz=6
+    const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
+
+    // hafta sonunda ders varsa Cmt/Paz sütunları TÜM haftalarda aynı genişlikte açılır (satırlar kaymasın)
+    let haftaSonuDersli = false;
+    for (let g = 1; g <= daysInMonth; g++) {
+      const t = new Date(currentYear, currentMonth, g);
+      if ((t.getDay() === 0 || t.getDay() === 6) && buildDayGroups(toIso(t)).list.length) { haftaSonuDersli = true; break; }
+    }
+    $("calWrap").style.setProperty("--hs", haftaSonuDersli ? "minmax(150px, .5fr)" : "minmax(0, .38fr)");
+
+    let html = "";
+    for (let i = 0; i < totalCells; i++) {
+      const col = i % 7;
+      if (col === 0) html += '<div class="week-row">';
+      const dayNum = i - startWeekday + 1;
+      const inMonth = dayNum >= 1 && dayNum <= daysInMonth;
+      const cellDate = new Date(currentYear, currentMonth, dayNum);
+      const iso = toIso(cellDate);
+      const isWknd = col >= 5;
+      const isExam = examSet.has(iso);
+
+      if (!inMonth) {
+        html += '<div class="day-cell empty"><div class="day-head"><span class="day-num muted">' + trDateLabel(iso) + '</span></div></div>';
+      } else {
+        const { list, groups, hours } = buildDayGroups(iso);
+        const hasTarget = moveAdayId && list.some((d) => d.aday_id === moveAdayId);
+        const cls = ["day-cell"];
+        if (isWknd) cls.push("wknd");
+        if (iso === todayIso) cls.push("today");
+        if (hasTarget) cls.push("day-has-target");
+        if (iso < todayIso && !list.length && !moveLesson) cls.push("past-empty");
+
+        html += '<div class="' + cls.join(" ") + '" data-iso="' + iso + '">';
+        html += '<div class="day-head">';
+        html += '<span class="day-num">' + (isWknd ? dayNum + " " + AY_ADLARI[currentMonth].slice(0,3) : trDateLabel(iso)) + '<span class="day-wd"> ' + GUN_ADLARI[cellDate.getDay()] + '</span></span>';
+        if (!isWknd) {
+          html += '<span class="day-head-r">' + (isExam ? '<span class="pre-mini">SINAV</span>' : '') + (list.length ? '<span class="day-cnt">' + list.length + '</span>' : '') + '</span>';
+        }
+        html += '</div>';
+
+        if (isWknd && list.length === 0) {
+          html += '<div class="wknd-badge">' + (isExam ? "Direksiyon<br>Sınavı<br>Kapalı" : "Hafta<br>Sonu") + '</div>';
+        } else {
+          const tasinanAday = moveLesson ? adayMap[moveAdayId] : null;
+          const defaultMoveHours = subeKod(tasinanAday) === "AVCILAR"
+            ? ["10:00", "11:00", "12:00", "13:00", "14:00"]
+            : ["15:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
+          const renderHours = (moveLesson && !isWknd && !isExam)
+            ? Array.from(new Set([...hours, ...defaultMoveHours])).sort()
+            : hours;
+          html += '<div class="slots">';
+          renderHours.forEach((h) => {
+            const arr = groups[h] || [];
+            const hasDis = arr.some((d) => String(d.notlar || "").toUpperCase().includes("DIŞ") || String(d.tur || "").toUpperCase().includes("OZEL"));
+            html += '<div class="slot-box' + (hasDis ? " dis-box" : "") + '" data-iso="' + iso + '" data-hour="' + h + '">';
+            arr.forEach((d) => {
+              const a = adayMap[d.aday_id] || {};
+              const m = motorMap[d.motosiklet_id] || {};
+              const ck = classKey(m, a);
+              const isTarget = moveAdayId && d.aday_id === moveAdayId;
+              const hit = matchSearch(d);
+              const rCls = ["slot-row"];
+              if (isTarget) rCls.push("target-red");
+              else if (searchQuery && hit) rCls.push("search-hit");
+              else if (searchQuery && !hit) rCls.push("dim-row");
+              html += '<div class="' + rCls.join(" ") + '" data-lesson-id="' + esc(d.id) + '" data-iso="' + iso + '" data-hour="' + h + '">';
+              html += '<span class="s-time">' + esc(h) + '</span>';
+              html += '<span class="s-dot d-' + ck.k + '"></span>';
+              html += '<span class="s-name">' + esc(a.ad_soyad || "Aday") + '</span>';
+              const bNo = bilmeyenNo(d);
+              if (bNo) html += '<span class="s-bil" title="' + bilmeyenNotu(d) + '">Bilmeyen ' + bNo + '</span>';
+              html += '<span class="s-badge c-' + ck.k + '">' + esc(ck.lbl) + '</span>';
+              if (m.plaka) html += '<span class="s-plate">' + esc(m.plaka.replace(/\s+/g,"")) + '</span>';
+              html += '</div>';
+            });
+            // Green drop box in Move Mode: empty hour OR open 1-person/2-person slot (max 4 on Dış Parkur)
+            const isDisSaat = (h === "15:00" || h === "16:00");
+            const maxKisi = isDisSaat ? 4 : 3;
+            const adayZatenVar = arr.some((d) => d.aday_id === moveAdayId);
+            if (moveLesson && !isWknd && !isExam && !adayZatenVar && arr.length < maxKisi
+              && !dersKontrol({ dersId: moveLesson.id, adayId: moveAdayId, motorId: null, tarih: iso, saat: h }).hata) {
+              const dropLabel = arr.length === 0
+                ? ("+ " + h + " Adayı buraya taşı")
+                : ("+ Buraya taşı (" + (arr.length + 1) + ". kişi)");
+              html += '<div class="empty-green-row" data-drop-iso="' + iso + '" data-drop-hour="' + h + '">' + dropLabel + '</div>';
+            }
+            html += '</div>';
+          });
+          html += '</div>';
+        }
+        html += '</div>';
+      }
+      if (col === 6) html += '</div>';
+    }
+
+    $("calGrid").innerHTML = html;
+    $("calWrap").classList.toggle("dimmed", Boolean(spotlightIso));
+    bindCalendarEvents();
+    if (spotlightIso) renderSpotlight(spotlightIso);
+  }
+
+  function bindCalendarEvents() {
+    document.querySelectorAll(".day-cell[data-iso]").forEach((cell) => {
+      cell.addEventListener("click", (e) => {
+        if (e.target.closest(".empty-green-row") || e.target.closest(".slot-row")) return;
+        openSpotlight(cell.dataset.iso);
+      });
+    });
+
+    document.querySelectorAll(".empty-green-row").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        moveLessonTo(el.dataset.dropIso, el.dataset.dropHour);
+      });
+    });
+
+    document.querySelectorAll(".slot-row[data-lesson-id]").forEach((row) => {
+      row.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = row.dataset.lessonId;
+        const iso = row.dataset.iso;
+        const hour = row.dataset.hour;
+        if (moveLessonId && moveLessonId !== id) {
+          showCtxMenu(e.clientX, e.clientY, id, iso, hour);
+        } else {
+          openSpotlight(iso);
+        }
+      });
+      let basili = null, uzunBasildi = false;
+      const birak = () => { clearTimeout(basili); basili = null; };
+      row.addEventListener("touchstart", (e) => {
+        uzunBasildi = false;
+        const t = e.touches[0], x = t.clientX, y = t.clientY;
+        basili = setTimeout(() => { uzunBasildi = true; showCtxMenu(x, y, row.dataset.lessonId, row.dataset.iso, row.dataset.hour); }, 550);
+      }, { passive: true });
+      row.addEventListener("touchmove", birak, { passive: true });
+      row.addEventListener("touchcancel", birak);
+      row.addEventListener("touchend", (e) => { birak(); if (uzunBasildi) e.preventDefault(); });
+      row.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        showCtxMenu(e.clientX, e.clientY, row.dataset.lessonId, row.dataset.iso, row.dataset.hour);
+      });
+    });
+  }
+
+  function openSpotlight(iso) {
+    spotlightIso = iso;
+    $("spotlightBackdrop").classList.remove("hidden");
+    $("calWrap").classList.add("dimmed");
+    renderSpotlight(iso);
+  }
+
+  function closeSpotlight() {
+    spotlightIso = null;
+    $("spotlightBackdrop").classList.add("hidden");
+    $("calWrap").classList.remove("dimmed");
+  }
+
+  function renderSpotlight(iso) {
+    const { list, groups, hours } = buildDayGroups(iso);
+    const moveLesson = moveLessonId ? dersler.find((x) => x.id === moveLessonId) : null;
+    const moveAdayId = moveLesson ? moveLesson.aday_id : null;
+
+    $("spTitle").textContent = trFullDate(iso);
+    $("spSub").textContent = "Toplam " + list.length + " ders";
+
+    let html = "";
+    if (!hours.length) {
+      html = '<div style="text-align:center;color:#64748b;font-size:13px;padding:24px 0;">Bu günde planlı ders yok.</div>';
+    } else {
+      hours.forEach((h) => {
+        const arr = groups[h];
+        html += '<div class="sp-group">';
+        arr.forEach((d) => {
+          const a = adayMap[d.aday_id] || {};
+          const m = motorMap[d.motosiklet_id] || {};
+          const ck = classKey(m, a);
+          const isMe = moveAdayId && d.aday_id === moveAdayId;
+          const endH = String(d.bitis_saati || addHour(h)).slice(0, 5);
+          html += '<div class="sp-row' + (isMe ? " sp-me" : "") + '">';
+          html += '<span class="sp-time">' + esc(h) + '–' + esc(endH) + '</span>';
+          html += '<span class="sp-dot d-' + ck.k + '"></span>';
+          html += '<span class="sp-name">' + esc(a.ad_soyad || "Aday") + '</span>';
+          [bilmeyenNotu(d), disParkurNotu(d)].filter(Boolean).forEach((t) => { html += '<span class="s-bil">' + esc(t) + '</span>'; });
+          html += '<span class="sp-badge c-' + ck.k + '">' + esc(ck.lbl) + '</span>';
+          html += '<span class="sp-plate">' + esc([m.plaka, ((m.marka || "") + " " + (m.model || "")).trim()].filter(Boolean).join(" - ")) + '</span>';
+          html += '<div class="sp-row-btns">';
+          html += '<button type="button" class="mini-btn move" data-act="move" data-id="' + esc(d.id) + '">Taşı</button>';
+          html += '<button type="button" class="mini-btn" data-act="edit" data-id="' + esc(d.id) + '">Düzenle</button>';
+          html += '<button type="button" class="mini-btn del" data-act="del" data-id="' + esc(d.id) + '">Sil</button>';
+          html += '</div></div>';
+        });
+        if (moveLesson && arr.length === 1 && arr[0].aday_id !== moveAdayId
+          && !dersKontrol({ dersId: moveLesson.id, adayId: moveAdayId, motorId: null, tarih: iso, saat: h }).hata) {
+          html += '<div class="sp-empty-green" data-drop-iso="' + iso + '" data-drop-hour="' + h + '">+ Boş alt satır → Buraya taşı (2. kişi)</div>';
+        }
+        html += '</div>';
+      });
+    }
+
+    $("spBody").innerHTML = html;
+    $("spBody").querySelectorAll("[data-act='move']").forEach((b) => {
+      b.onclick = () => { moveLessonId = b.dataset.id; toast("Taşıma modu açıldı. Yeşil boş saate veya sağ tıkla 3. kişiye taşı."); closeSpotlight(); renderCalendar(); };
+    });
+    $("spBody").querySelectorAll("[data-act='edit']").forEach((b) => {
+      b.onclick = () => openLessonModal(b.dataset.id, iso);
+    });
+    $("spBody").querySelectorAll("[data-act='del']").forEach((b) => {
+      b.onclick = () => deleteLesson(b.dataset.id);
+    });
+    $("spBody").querySelectorAll(".sp-empty-green").forEach((el) => {
+      el.onclick = () => moveLessonTo(el.dataset.dropIso, el.dataset.dropHour);
+    });
+  }
+
+  function showCtxMenu(x, y, lessonId, iso, hour) {
+    const menu = $("ctxMenu");
+    const d = dersler.find((r) => r.id === lessonId);
+    const a = d ? (adayMap[d.aday_id] || {}) : {};
+    const { groups } = buildDayGroups(iso);
+    const count = (groups[hour] || []).length;
+
+    let html = '<div class="ctx-head"><b>' + trDateLabel(iso) + ' • ' + esc(hour) + ' (' + count + ' kişi)</b><span>' + esc(a.ad_soyad || "") + '</span></div>';
+    if (moveLessonId && moveLessonId !== lessonId) {
+      const mLesson = dersler.find((r) => r.id === moveLessonId);
+      const ma = mLesson ? (adayMap[mLesson.aday_id] || {}) : {};
+      html += '<button type="button" class="ctx-item green" id="ctxMoveHere">+ ' + (count + 1) + '. Kişi Olarak Buraya Taşı (' + esc(ma.ad_soyad || "") + ')</button>';
+    } else {
+      html += '<button type="button" class="ctx-item" id="ctxStartMove">⇄ Bu Dersi Taşı</button>';
+      html += '<button type="button" class="ctx-item" id="ctxEdit">✎ Düzenle / Motor Değiştir</button>';
+      html += '<button type="button" class="ctx-item red" id="ctxDel">🗑 Dersi Sil</button>';
+    }
+    html += '<button type="button" class="ctx-item cancel" id="ctxCancel">× Vazgeç</button>';
+
+    menu.innerHTML = html;
+    menu.classList.remove("hidden");
+    const left = Math.min(x, window.innerWidth - 260);
+    const top = Math.min(y, window.innerHeight - 200);
+    menu.style.left = Math.max(8, left) + "px";
+    menu.style.top = Math.max(8, top) + "px";
+
+    const hide = () => menu.classList.add("hidden");
+    if ($("ctxMoveHere")) $("ctxMoveHere").onclick = () => { hide(); moveLessonTo(iso, hour); };
+    if ($("ctxStartMove")) $("ctxStartMove").onclick = () => { hide(); moveLessonId = lessonId; renderCalendar(); toast("Taşıma modu açıldı."); };
+    if ($("ctxEdit")) $("ctxEdit").onclick = () => { hide(); openLessonModal(lessonId, iso); };
+    if ($("ctxDel")) $("ctxDel").onclick = () => { hide(); deleteLesson(lessonId); };
+    $("ctxCancel").onclick = hide;
+  }
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#ctxMenu")) $("ctxMenu").classList.add("hidden");
+  });
+
+  async function moveLessonTo(iso, hour) {
+    if (!moveLessonId) return;
+    const d = dersler.find((r) => r.id === moveLessonId);
+    if (!d) return;
+    const k = dersKontrol({ dersId: d.id, adayId: d.aday_id, motorId: null, tarih: iso, saat: hour });
+    if (k.hata) { toast(k.hata); return; }
+    if (!uyariOnayi(k)) return;
+    const { error } = await yaz("dersler", "update", {
+      ders_tarihi: iso,
+      baslangic_saati: hour + ":00",
+      bitis_saati: addHour(hour) + ":00",
+      motosiklet_id: k.motor.id,
+      asama: motorSinif(k.motor)
+    }, d.id);
+    if (error) { toast("Taşıma hatası: " + error.message); return; }
+    moveLessonId = null;
+    toast("Ders taşındı: " + trDateLabel(iso) + " " + hour);
+    await loadAll();
+  }
+  async function deleteLesson(id) {
+    if (!confirm("Bu dersi silmek istediğine emin misin?")) return;
+    const { error } = await db.from("dersler").delete().eq("id", id);
+    if (error) { toast("Silme hatası: " + error.message); return; }
+    toast("Ders silindi.");
+    await loadAll();
+  }
+
+  function openLessonModal(lessonId, defaultIso, presetAdayId) {
+    editingLessonId = lessonId || null;
+    $("lmTitle").textContent = editingLessonId ? "Dersi Düzenle" : "Yeni Ders Ekle";
+    const duzenlenen = editingLessonId ? dersler.find((r) => r.id === editingLessonId) : null;
+    $("lmAday").innerHTML = adaylar
+      .filter((a) => !a.arsivlendi || (duzenlenen && a.id === duzenlenen.aday_id) || a.id === presetAdayId)
+      .map((a) => '<option value="' + esc(a.id) + '">' + esc(a.ad_soyad || "Aday") + '</option>').join("");
+    $("lmMotor").innerHTML = motorSecenekleri(duzenlenen && duzenlenen.motosiklet_id);
+    $("lmMotor").options[0].textContent = "— Otomatik seç —";
+    if (editingLessonId) {
+      const d = dersler.find((r) => r.id === editingLessonId);
+      if (d) {
+        $("lmAday").value = d.aday_id || "";
+        $("lmMotor").value = d.motosiklet_id || "";
+        $("lmDate").value = String(d.ders_tarihi || "").slice(0, 10);
+        $("lmStart").value = String(d.baslangic_saati || "17:00").slice(0, 5);
+        $("lmEnd").value = String(d.bitis_saati || "18:00").slice(0, 5);
+        $("lmDurum").value = d.durum || "PLANLANDI";
+        $("lmNot").value = temizNot(d.notlar);
+      }
+    } else {
+      $("lmDate").value = defaultIso || toIso(new Date(currentYear, currentMonth, 1));
+      $("lmStart").value = "17:00";
+      $("lmEnd").value = "18:00";
+      $("lmDurum").value = "PLANLANDI";
+      $("lmNot").value = "";
+      if (presetAdayId) $("lmAday").value = presetAdayId;
+    }
+    $("lmMotor").disabled = false;
+    lmMotorKilitle();
+    $("lessonModalBackdrop").classList.remove("hidden");
+  }
+
+  function lmMotorKilitle() {
+    const a = adayMap[$("lmAday").value];
+    const eski = editingLessonId ? dersler.find((r) => r.id === editingLessonId) : null;
+    const tarih = $("lmDate").value, saat = $("lmStart").value;
+    const sel = $("lmMotor");
+    if (!a || !tarih || !saat) return;
+    const gereken = gerekenSinif(a, dersSirasi(a.id, tarih, saat, editingLessonId));
+    const sabit = dersMotoru(a.id, gereken);
+    const yerAyni = eski && String(eski.aday_id) === String(a.id) && String(eski.ders_tarihi || "").slice(0, 10) === tarih && dakika(eski.baslangic_saati) === dakika(saat);
+    const onceki = sel.value;
+    if (sabit) {
+      // Yeri değişmeyen kayıtlı derste ekrandaki motor kaydın kendisidir
+      sel.innerHTML = motorSecenekleri(yerAyni && eski.motosiklet_id ? eski.motosiklet_id : sabit.id);
+      sel.value = String(yerAyni && eski.motosiklet_id ? eski.motosiklet_id : sabit.id);
+      sel.disabled = true;
+    } else {
+      sel.innerHTML = motorSecenekleri(onceki);
+      sel.options[0].textContent = "— Otomatik seç —";
+      [...sel.options].forEach((o) => { if (o.value && motorMap[o.value] && motorSinif(motorMap[o.value]) !== gereken) o.remove(); });
+      sel.value = [...sel.options].some((o) => o.value === onceki) ? onceki : "";
+      sel.disabled = false;
+    }
+  }
+  ["lmAday", "lmDate", "lmStart"].forEach((id) => $(id).addEventListener("change", lmMotorKilitle));
+
+  async function saveLesson(e) {
+    e.preventDefault();
+    if (!session || lessonSaving) return;
+    const eski = editingLessonId ? dersler.find((r) => r.id === editingLessonId) : null;
+    const payload = {
+      aday_id: $("lmAday").value,
+      motosiklet_id: $("lmMotor").value || null,
+      ders_tarihi: $("lmDate").value,
+      baslangic_saati: $("lmStart").value + ":00",
+      bitis_saati: $("lmEnd").value + ":00",
+      durum: $("lmDurum").value
+    };
+    if (dakika(payload.bitis_saati) <= dakika(payload.baslangic_saati)) { toast("Bitiş saati başlangıçtan sonra olmalı."); return; }
+    const notMetni = $("lmNot").value.trim();
+    if (notMetni || (eski && eski.notlar)) payload.notlar = notKur(eski && eski.notlar, notMetni);
+    // Gün, saat ve aday aynı kalıyorsa kayıtlı motora dokunulmaz (yalnızca durum/not değişiyor)
+    if (eski && String(eski.aday_id) === String(payload.aday_id) && String(eski.ders_tarihi || "").slice(0, 10) === payload.ders_tarihi
+      && dakika(eski.baslangic_saati) === dakika(payload.baslangic_saati) && $("lmMotor").disabled) payload.motosiklet_id = eski.motosiklet_id || payload.motosiklet_id;
+    // Yalnızca durum veya not değişiyorsa (ör. "GELDİ" işaretleme) çakışma kontrolü gerekmez.
+    const yerDegisti = !eski || eski.durum === "İPTAL EDİLDİ"
+      || String(eski.aday_id) !== String(payload.aday_id)
+      || String(eski.motosiklet_id || "") !== String(payload.motosiklet_id || "")
+      || String(eski.ders_tarihi || "").slice(0, 10) !== payload.ders_tarihi
+      || dakika(eski.baslangic_saati) !== dakika(payload.baslangic_saati);
+    if (yerDegisti && payload.durum !== "İPTAL EDİLDİ") {
+      const k = dersKontrol({ dersId: editingLessonId, adayId: payload.aday_id, motorId: payload.motosiklet_id, tarih: payload.ders_tarihi, saat: payload.baslangic_saati });
+      if (k.hata) { toast(k.hata); return; }
+      if (!uyariOnayi(k)) return;
+      payload.motosiklet_id = k.motor.id;
+      payload.asama = motorSinif(k.motor);
+    }
+    lessonSaving = true;
+    $("lmSaveBtn").disabled = true;
+    try {
+      let res;
+      if (editingLessonId) {
+        res = await yaz("dersler", "update", payload, editingLessonId);
+      } else {
+        const kurs = adayKurs(payload.aday_id);
+        res = await yaz("dersler", "insert", Object.assign({
+          kullanici_id: session.user.id,
+          kurs_kayit_id: kurs ? kurs.id : null,
+          ders_tipi: "Normal",
+          birim_ucret: Number(ayarlar.normal_ders_ucreti) || 380
+        }, payload));
+      }
+      if (res.error) { toast("Kayıt hatası: " + res.error.message); return; }
+      $("lessonModalBackdrop").classList.add("hidden");
+      toast(editingLessonId ? "Ders güncellendi." : "Ders eklendi.");
+      await loadAll();
+    } finally {
+      lessonSaving = false;
+      $("lmSaveBtn").disabled = false;
+    }
+  }
+  const CLS_PAL = {
+    A1: { bg: "#dcfce7", fg: "#166534", dot: "#16a34a" },
+    A2: { bg: "#fef9c3", fg: "#854d0e", dot: "#eab308" },
+    A2O: { bg: "#ffedd5", fg: "#9a3412", dot: "#fb923c" },
+    A: { bg: "#fee2e2", fg: "#991b1b", dot: "#dc2626" }
+  };
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function fitText(ctx, text, maxW) {
+    let s = String(text || "");
+    if (ctx.measureText(s).width <= maxW) return s;
+    while (s.length > 1 && ctx.measureText(s + "…").width > maxW) s = s.slice(0, -1);
+    return s + "…";
+  }
+
+  async function shareCanvasPng(canvas, filename, title) {
+    return new Promise((resolve) => {
+      canvas.toBlob(async (blob) => {
+        if (!blob) { toast("PNG oluşturulamadı."); return resolve(); }
+        const file = new File([blob], filename, { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: title });
+            toast("PNG paylaşıma hazır!");
+            return resolve();
+          } catch (err) {
+            if (err && err.name === "AbortError") return resolve();
+          }
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        toast("PNG indirildi — WhatsApp'tan fotoğraf olarak gönderebilirsin.");
+        resolve();
+      }, "image/png");
+    });
+  }
+
+  function drawDayWpPng(iso) {
+    const { list, groups, hours } = buildDayGroups(iso);
+    const W = 900;
+    const rowH = 52;
+    const headH = 88;
+    const footH = 44;
+    const bodyRows = Math.max(1, list.length);
+    const groupGaps = Math.max(0, hours.length - 1) * 10;
+    const H = headH + 26 + bodyRows * rowH + groupGaps + 24 + footH;
+    const dpr = 2;
+    const c = document.createElement("canvas");
+    c.width = W * dpr; c.height = H * dpr;
+    const ctx = c.getContext("2d");
+    ctx.scale(dpr, dpr);
+
+    ctx.fillStyle = "#f1f5f9"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, W, headH);
+    ctx.fillStyle = "#ffffff"; ctx.font = "800 28px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(trFullDate(iso), 30, 44);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "600 16px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("Motosiklet Derslerim  •  Toplam " + list.length + " ders", 30, 70);
+
+    let y = headH + 22;
+    if (!list.length) {
+      ctx.fillStyle = "#64748b"; ctx.font = "700 18px -apple-system, sans-serif";
+      ctx.fillText("Bu günde planlı ders yok.", 30, y + 28);
+    } else {
+      hours.forEach((h, gi) => {
+        const arr = groups[h];
+        const gh = arr.length * rowH + 6;
+        roundRect(ctx, 24, y - 3, W - 48, gh, 12);
+        ctx.fillStyle = "#ffffff"; ctx.fill();
+        ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.5; ctx.stroke();
+
+        arr.forEach((d, idx) => {
+          const ry = y + idx * rowH;
+          const a = adayMap[d.aday_id] || {};
+          const m = motorMap[d.motosiklet_id] || {};
+          const ck = classKey(m, a);
+          const pal = CLS_PAL[ck.k] || CLS_PAL.A2;
+          const endH = String(d.bitis_saati || addHour(h)).slice(0, 5);
+
+          roundRect(ctx, 36, ry + 10, 108, 30, 7);
+          ctx.fillStyle = "#e2e8f0"; ctx.fill();
+          ctx.fillStyle = "#0f172a"; ctx.font = "800 15px -apple-system, sans-serif";
+          ctx.fillText(h + "–" + endH, 48, ry + 31);
+
+          ctx.beginPath(); ctx.arc(166, ry + 25, 6, 0, Math.PI * 2);
+          ctx.fillStyle = pal.dot; ctx.fill();
+
+          ctx.fillStyle = "#0f172a"; ctx.font = "800 18px -apple-system, sans-serif";
+          const dNot = [bilmeyenNotu(d), disParkurNotu(d)].filter(Boolean).join(" • ");
+          ctx.fillText(fitText(ctx, a.ad_soyad || "Aday", 340), 184, ry + (dNot ? 24 : 31));
+          if (dNot) {
+            ctx.fillStyle = "#b45309"; ctx.font = "800 12px -apple-system, sans-serif";
+            ctx.fillText(dNot, 184, ry + 41);
+          }
+
+          roundRect(ctx, 560, ry + 12, 62, 26, 6);
+          ctx.fillStyle = pal.bg; ctx.fill();
+          ctx.fillStyle = pal.fg; ctx.font = "800 14px -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(ck.lbl, 591, ry + 30);
+          ctx.textAlign = "left";
+
+          ctx.fillStyle = "#475569"; ctx.font = "600 15px -apple-system, sans-serif";
+          ctx.fillText(fitText(ctx, [m.plaka, ((m.marka || "") + " " + (m.model || "")).trim()].filter(Boolean).join(" • "), 230), 638, ry + 31);
+        });
+        y += gh + (gi < hours.length - 1 ? 10 : 0);
+      });
+    }
+
+    ctx.fillStyle = "#64748b"; ctx.font = "600 13px -apple-system, sans-serif";
+    ctx.fillText("Motosiklet Derslerim  •  Canlı Aylık Takvim", 30, H - 16);
+    return shareCanvasPng(c, "gunluk-program-" + iso + ".png", trFullDate(iso));
+  }
+
+  function sendWeekWp(refIso) {
+    const p = refIso.split("-");
+    const d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+    const wd = (d.getDay() + 6) % 7;
+    const mon = new Date(d);
+    mon.setDate(d.getDate() - wd);
+    const days = [];
+    let maxRows = 1;
+    for (let i = 0; i < 5; i++) {
+      const x = new Date(mon); x.setDate(mon.getDate() + i);
+      const iso = toIso(x);
+      const g = buildDayGroups(iso);
+      days.push({ iso, label: GUN_ADLARI[x.getDay()] + " (" + trDateLabel(iso) + ")", ...g });
+      if (g.list.length > maxRows) maxRows = g.list.length;
+    }
+
+    const colW = 300, gap = 10, pad = 20, headH = 68, dayHeadH = 38, rowH = 36;
+    const W = pad * 2 + colW * 5 + gap * 4;
+    const H = headH + 16 + dayHeadH + maxRows * rowH + 34 + 34;
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const ctx = c.getContext("2d");
+
+    ctx.fillStyle = "#eef2f6"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, W, headH);
+    ctx.fillStyle = "#ffffff"; ctx.font = "800 24px -apple-system, sans-serif";
+    ctx.fillText("Haftalık Ders Programı  •  " + trDateLabel(days[0].iso) + " – " + trDateLabel(days[4].iso), pad, 42);
+
+    days.forEach((day, i) => {
+      const x = pad + i * (colW + gap);
+      let y = headH + 16;
+      roundRect(ctx, x, y, colW, H - headH - 52, 10);
+      ctx.fillStyle = "#ffffff"; ctx.fill();
+      ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.5; ctx.stroke();
+
+      roundRect(ctx, x, y, colW, dayHeadH, 10);
+      ctx.fillStyle = "#dce4ee"; ctx.fill();
+      ctx.fillStyle = "#0f172a"; ctx.font = "800 14px -apple-system, sans-serif";
+      ctx.fillText(day.label, x + 10, y + 24);
+      ctx.fillStyle = "#475569"; ctx.font = "800 12px -apple-system, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(day.list.length + " ders", x + colW - 10, y + 24);
+      ctx.textAlign = "left";
+
+      y += dayHeadH + 8;
+      day.hours.forEach((h) => {
+        day.groups[h].forEach((les) => {
+          const a = adayMap[les.aday_id] || {};
+          const m = motorMap[les.motosiklet_id] || {};
+          const ck = classKey(m, a);
+          const pal = CLS_PAL[ck.k] || CLS_PAL.A2;
+          roundRect(ctx, x + 6, y, colW - 12, rowH - 4, 6);
+          ctx.fillStyle = "#f8fafc"; ctx.fill();
+          ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1; ctx.stroke();
+
+          roundRect(ctx, x + 10, y + 6, 48, 20, 4);
+          ctx.fillStyle = "#e2e8f0"; ctx.fill();
+          ctx.fillStyle = "#0f172a"; ctx.font = "800 11px -apple-system, sans-serif";
+          ctx.fillText(h, x + 17, y + 20);
+
+          ctx.beginPath(); ctx.arc(x + 68, y + 16, 4, 0, Math.PI * 2);
+          ctx.fillStyle = pal.dot; ctx.fill();
+
+          ctx.fillStyle = "#0f172a"; ctx.font = "700 12.5px -apple-system, sans-serif";
+          const bNotu = bilmeyenNotu(les);
+          ctx.fillText(fitText(ctx, a.ad_soyad || "Aday", 145), x + 78, y + (bNotu ? 14 : 20));
+          if (bNotu) {
+            ctx.fillStyle = "#b45309"; ctx.font = "800 9px -apple-system, sans-serif";
+            ctx.fillText(bNotu, x + 78, y + 26);
+          }
+
+          roundRect(ctx, x + colW - 50, y + 6, 38, 19, 4);
+          ctx.fillStyle = pal.bg; ctx.fill();
+          ctx.fillStyle = pal.fg; ctx.font = "800 10.5px -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(ck.lbl, x + colW - 31, y + 19);
+          ctx.textAlign = "left";
+          y += rowH;
+        });
+      });
+    });
+
+    ctx.fillStyle = "#64748b"; ctx.font = "600 12px -apple-system, sans-serif";
+    ctx.fillText("Motosiklet Derslerim  •  Haftalık Program PNG", pad, H - 12);
+    return shareCanvasPng(c, "haftalik-program-" + days[0].iso + ".png", "Haftalık Ders Programı");
+  }
+
+  function sendMonthWp() {
+    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+    const firstDay = new Date(currentYear, currentMonth, 1);
+    const startWeekday = (firstDay.getDay() + 6) % 7;
+    const totalWeeks = Math.ceil((startWeekday + daysInMonth) / 7);
+    const examSet = getExamDatesSet();
+
+    const wkW = 290, wkndW = 105, gap = 6, pad = 16, headH = 62, hdrH = 30, rowH = 22;
+    const colXs = [];
+    let cx = pad;
+    for (let i = 0; i < 7; i++) { colXs.push(cx); cx += (i < 5 ? wkW : wkndW) + gap; }
+    const W = cx - gap + pad;
+
+    const weekHeights = [];
+    for (let w = 0; w < totalWeeks; w++) {
+      let mx = 4;
+      for (let col = 0; col < 5; col++) {
+        const dn = w * 7 + col - startWeekday + 1;
+        if (dn >= 1 && dn <= daysInMonth) {
+          const iso = currentYear + "-" + pad2(currentMonth + 1) + "-" + pad2(dn);
+          const cnt = buildDayGroups(iso).list.length;
+          if (cnt > mx) mx = cnt;
+        }
+      }
+      weekHeights.push(30 + mx * rowH + 10);
+    }
+    const H = headH + 10 + hdrH + 6 + weekHeights.reduce((a, b) => a + b + gap, 0) + 28;
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const ctx = c.getContext("2d");
+
+    ctx.fillStyle = "#eef2f6"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, W, headH);
+    ctx.fillStyle = "#ffffff"; ctx.font = "800 24px -apple-system, sans-serif";
+    ctx.fillText("Motosiklet Derslerim  —  " + AY_ADLARI[currentMonth] + " " + currentYear + " (" + daysInMonth + " Gün)", pad, 39);
+    const mCount = getMonthLessons().length;
+    ctx.fillStyle = "#fbbf24"; ctx.font = "800 15px -apple-system, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText("Aday: " + adaylar.filter((a) => !a.arsivlendi).length + "  •  Ders: " + mCount, W - pad, 37);
+    ctx.textAlign = "left";
+
+    const dayTitles = ["Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cmt","Paz"];
+    dayTitles.forEach((t, i) => {
+      const cw = i < 5 ? wkW : wkndW;
+      roundRect(ctx, colXs[i], headH + 10, cw, hdrH, 6);
+      ctx.fillStyle = i < 5 ? "#dce4ee" : "#e2e8f0"; ctx.fill();
+      ctx.fillStyle = i < 5 ? "#1e293b" : "#64748b";
+      ctx.font = "800 13px -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(t, colXs[i] + cw / 2, headH + 30);
+      ctx.textAlign = "left";
+    });
+
+    let wy = headH + 10 + hdrH + 6;
+    for (let w = 0; w < totalWeeks; w++) {
+      const wh = weekHeights[w];
+      for (let col = 0; col < 7; col++) {
+        const cw = col < 5 ? wkW : wkndW;
+        const dn = w * 7 + col - startWeekday + 1;
+        const inM = dn >= 1 && dn <= daysInMonth;
+        roundRect(ctx, colXs[col], wy, cw, wh, 8);
+        ctx.fillStyle = !inM ? "#f8fafc" : (col >= 5 ? "#f1f5f9" : "#ffffff");
+        ctx.fill();
+        ctx.strokeStyle = !inM ? "#e2e8f0" : "#cbd5e1"; ctx.lineWidth = 1; ctx.stroke();
+
+        if (inM) {
+          const iso = currentYear + "-" + pad2(currentMonth + 1) + "-" + pad2(dn);
+          const { list, groups, hours } = buildDayGroups(iso);
+          const isExam = examSet.has(iso);
+          ctx.fillStyle = "#0f172a"; ctx.font = "800 12.5px -apple-system, sans-serif";
+          ctx.fillText(col >= 5 ? dn + " " + AY_ADLARI[currentMonth].slice(0,3) : trDateLabel(iso), colXs[col] + 7, wy + 18);
+          if (col < 5 && list.length) {
+            ctx.fillStyle = "#475569"; ctx.font = "800 11px -apple-system, sans-serif";
+            ctx.textAlign = "right";
+            ctx.fillText(String(list.length), colXs[col] + cw - 8, wy + 18);
+            ctx.textAlign = "left";
+          }
+          if (col >= 5 && list.length === 0 && isExam) {
+            ctx.fillStyle = "#64748b"; ctx.font = "700 10px -apple-system, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("Direksiyon", colXs[col] + cw/2, wy + 46);
+            ctx.fillText("Sınavı", colXs[col] + cw/2, wy + 60);
+            ctx.textAlign = "left";
+          }
+          let ry = wy + 28;
+          hours.forEach((h) => {
+            groups[h].forEach((d) => {
+              const a = adayMap[d.aday_id] || {};
+              const m = motorMap[d.motosiklet_id] || {};
+              const ck = classKey(m, a);
+              const pal = CLS_PAL[ck.k] || CLS_PAL.A2;
+              roundRect(ctx, colXs[col] + 4, ry, cw - 8, rowH - 3, 4);
+              ctx.fillStyle = "#f8fafc"; ctx.fill();
+              ctx.fillStyle = "#0f172a"; ctx.font = "800 9.5px -apple-system, sans-serif";
+              ctx.fillText(h, colXs[col] + 8, ry + 13);
+              ctx.beginPath(); ctx.arc(colXs[col] + 42, ry + 10, 3, 0, Math.PI * 2);
+              ctx.fillStyle = pal.dot; ctx.fill();
+              ctx.fillStyle = "#0f172a"; ctx.font = "700 10px -apple-system, sans-serif";
+              const bn = bilmeyenNo(d);
+              ctx.fillText(fitText(ctx, (bn ? "(B" + bn + ") " : "") + (a.ad_soyad || "Aday"), cw - 135), colXs[col] + 49, ry + 13);
+              roundRect(ctx, colXs[col] + cw - 82, ry + 2, 28, 14, 3);
+              ctx.fillStyle = pal.bg; ctx.fill();
+              ctx.fillStyle = pal.fg; ctx.font = "800 8.5px -apple-system, sans-serif";
+              ctx.textAlign = "center";
+              ctx.fillText(ck.lbl, colXs[col] + cw - 68, ry + 12);
+              ctx.textAlign = "left";
+              if (m.plaka) {
+                ctx.fillStyle = "#475569"; ctx.font = "600 8.5px -apple-system, sans-serif";
+                ctx.fillText(fitText(ctx, String(m.plaka).replace(/\s+/g,""), 48), colXs[col] + cw - 51, ry + 12);
+              }
+              ry += rowH;
+            });
+          });
+        }
+      }
+      wy += wh + gap;
+    }
+
+    ctx.fillStyle = "#64748b"; ctx.font = "600 11px -apple-system, sans-serif";
+    ctx.fillText("Motosiklet Derslerim  •  Canlı Aylık Takvim PNG  •  (B1) (B2) (B3) = Bilmeyen 1., 2., 3. ders", pad, H - 10);
+    return shareCanvasPng(c, "aylik-takvim-" + currentYear + "-" + pad2(currentMonth + 1) + ".png", AY_ADLARI[currentMonth] + " " + currentYear + " Aylık Takvim");
+  }
+
+  async function loadAll() {
+    if (!session) return;
+    const uid = session.user.id;
+    $("syncStatus").textContent = "Senkronlanıyor...";
+    let rA, rM, rD, rS, rK, rY;
+    try {
+      [rA, rM, rD, rS, rK, rY] = await Promise.all([
+        db.from("adaylar").select("*").eq("kullanici_id", uid).order("ad_soyad", { ascending: true }),
+        db.from("motosikletler").select("*").eq("kullanici_id", uid),
+        tumSatirlar(() => db.from("dersler").select("*").eq("kullanici_id", uid).order("ders_tarihi", { ascending: true }).order("id", { ascending: true })),
+        db.from("sinav_gorevleri").select("*").eq("kullanici_id", uid).order("sinav_tarihi", { ascending: true }),
+        db.from("kurs_kayitlari").select("*").eq("kullanici_id", uid).order("olusturuldu_at", { ascending: false }),
+        db.from("ayarlar").select("*").eq("kullanici_id", uid).maybeSingle()
+      ]);
+    } catch (e) {
+      $("syncStatus").textContent = "Bağlantı yok";
+      return;
+    }
+    if (rA.error || rM.error || rD.error) {
+      $("syncStatus").textContent = "Bağlantı hatası";
+      toast("Veriler alınamadı: " + ((rA.error || rM.error || rD.error).message));
+      return;
+    }
+    adaylar = rA.data || [];
+    motorlar = rM.data || [];
+    dersler = rD.data || [];
+    sinavlar = rS.data || sinavlar;
+    kurslar = (rK && rK.data) ? rK.data : kurslar;
+    ayarlar = (rY && rY.data) ? rY.data : ayarlar;
+    adayMap = {}; adaylar.forEach((a) => { adayMap[a.id] = a; });
+    motorMap = {}; motorlar.forEach((m) => { motorMap[m.id] = m; });
+    const now = new Date();
+    $("syncStatus").textContent = "Canlı senkron ✓ (" + pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ")";
+    renderCalendar();
+  }
+
+  async function init() {
+    const { data } = await db.auth.getSession();
+    session = data && data.session ? data.session : null;
+    if (!session) {
+      $("loginScreen").classList.remove("hidden");
+    } else {
+      $("loginScreen").classList.add("hidden");
+      await loadAll();
+      if (syncTimer) clearInterval(syncTimer);
+      syncTimer = setInterval(loadAll, 60000);
+    }
+  }
+
+  // WIRE CONTROLS
+  $("loginForm").onsubmit = async (e) => {
+    e.preventDefault();
+    $("loginErr").classList.add("hidden");
+    $("loginBtn").textContent = "Giriş yapılıyor...";
+    const { data, error } = await db.auth.signInWithPassword({
+      email: $("loginEmail").value.trim(),
+      password: $("loginPass").value
+    });
+    $("loginBtn").textContent = "Giriş Yap";
+    if (error) {
+      $("loginErr").textContent = "Giriş başarısız: " + error.message;
+      $("loginErr").classList.remove("hidden");
+      return;
+    }
+    session = data.session;
+    $("loginScreen").classList.add("hidden");
+    await loadAll();
+    if (syncTimer) clearInterval(syncTimer);
+    syncTimer = setInterval(loadAll, 60000);
+  };
+
+  $("btnLogout").onclick = async () => {
+    await db.auth.signOut();
+    session = null;
+    if (syncTimer) clearInterval(syncTimer);
+    $("loginScreen").classList.remove("hidden");
+  };
+
+  $("btnPrevMonth").onclick = () => {
+    currentMonth--; if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+    renderCalendar();
+  };
+  $("btnNextMonth").onclick = () => {
+    currentMonth++; if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+    renderCalendar();
+  };
+  $("searchInput").oninput = () => {
+    searchQuery = $("searchInput").value.trim();
+    $("searchClear").classList.toggle("hidden", !searchQuery);
+    renderCalendar();
+  };
+  $("searchClear").onclick = () => {
+    $("searchInput").value = ""; searchQuery = "";
+    $("searchClear").classList.add("hidden"); renderCalendar();
+  };
+  $("btnGorunum").onclick = () => {
+    izgaraGorunumu = !izgaraGorunumu;
+    document.body.classList.toggle("izgara", izgaraGorunumu);
+    $("btnGorunum").textContent = izgaraGorunumu ? "Liste görünümü" : "Izgara görünümü";
+  };
+  $("btnCancelMove").onclick = () => { moveLessonId = null; renderCalendar(); };
+  $("btnRefresh").onclick = () => loadAll();
+  $("btnAddLesson").onclick = () => openLessonModal(null, null);
+  $("btnWeekWp").onclick = () => {
+    const t = new Date();
+    let ref = new Date(currentYear, currentMonth, 1);
+    if (t.getFullYear() === currentYear && t.getMonth() === currentMonth) ref = t;
+    if (ref.getDay() === 6) ref = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() + 2);
+    else if (ref.getDay() === 0) ref = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() + 1);
+    sendWeekWp(toIso(ref));
+  };
+  $("btnMonthWp").onclick = () => sendMonthWp();
+  $("spCloseBtn").onclick = closeSpotlight;
+  $("spotlightBackdrop").onclick = (e) => { if (e.target === $("spotlightBackdrop")) closeSpotlight(); };
+  $("spAddBtn").onclick = () => openLessonModal(null, spotlightIso);
+  $("spWpBtn").onclick = () => { if (spotlightIso) drawDayWpPng(spotlightIso); };
+  $("spWeekWpBtn").onclick = () => { if (spotlightIso) sendWeekWp(spotlightIso); };
+  $("lmClose").onclick = () => $("lessonModalBackdrop").classList.add("hidden");
+  $("lessonModalBackdrop").onclick = (e) => { if (e.target === $("lessonModalBackdrop")) $("lessonModalBackdrop").classList.add("hidden"); };
+  $("lessonForm").onsubmit = saveLesson;
+  $("lmStart").onchange = () => { $("lmEnd").value = addHour($("lmStart").value); };
+
+
+  function motorSecenekleri(seciliId) {
+    return '<option value="">— Seçilmedi —</option>' + motorlar
+      .filter((m) => motorCalisir(m) || String(m.id) === String(seciliId || ""))
+      .map((m) => '<option value="' + esc(m.id) + '">' + esc((m.plaka || "") + " · " + ((m.marka || "") + " " + (m.model || "")).trim() + " (" + v91SinifEtiket(motorSinif(m)) + ")") + '</option>').join("");
+  }
+  function openAdayModal() {
+    $("amMotor").innerHTML = motorSecenekleri();
+    $("amAd").value = ""; $("amTel").value = ""; $("amSeviye").value = "BİLİYOR";
+    $("amHedef").value = "7"; $("amNot").value = ""; $("amEhliyet").value = "YOK";
+    $("amEsinav").value = "GECMEDI"; $("amSinavTarih").value = "";
+    const aktifSube = yerelOku("moto_aktif_sube_v30", "BEYLIKDUZU");
+    $("amSube").value = aktifSube === "AVCILAR" ? "AVCILAR" : "BEYLIKDUZU";
+    $("adayModalBackdrop").classList.remove("hidden");
+  }
+  function yeniAdayNo() {
+    const anahtar = "moto_max_aday_no_" + uidKey();
+    let n = Number(localStorage.getItem(anahtar) || 0) || 0;
+    adaylar.forEach((a) => {
+      const m = String(a.notlar || "").match(/\[ADAY_NO:[^\]]*?(\d+)\]/i);
+      if (m) n = Math.max(n, parseInt(m[1], 10) || 0);
+    });
+    n += 1;
+    try { localStorage.setItem(anahtar, String(n)); } catch (_e) {}
+    return "MD-" + String(n).padStart(4, "0");
+  }
+  async function saveAday(e) {
+    e.preventDefault();
+    if (!session || adaySaving) return;
+    const ad = $("amAd").value.trim();
+    if (!ad) return;
+    const tel = $("amTel").value.trim();
+    const mId = $("amMotor").value || null;
+    const m = mId ? motorMap[mId] : null;
+    const hedef = Math.max(7, parseInt($("amHedef").value, 10) || 7);
+    const ayni = adaylar.find((x) => !x.arsivlendi && String(x.ad_soyad || "").trim().toLocaleLowerCase("tr-TR") === ad.toLocaleLowerCase("tr-TR")
+      && (!tel || String(x.telefon || "").replace(/\D/g, "") === tel.replace(/\D/g, "")));
+    if (ayni) { toast('"' + ad + '" adlı aktif aday zaten kayıtlı.'); return; }
+    const eksik = [];
+    if (!tel) eksik.push("Telefon");
+    if (!mId) eksik.push("Motor");
+    if (eksik.length && !confirm(eksik.join(" ve ") + " eksik. Aday beklemede olarak kaydedilsin mi? (Tamamlanana kadar ders yazılamaz.)")) return;
+    const ehliyet = $("amEhliyet").value || "YOK";
+    const eSinav = ehliyet !== "YOK" ? "GECTI" : $("amEsinav").value;
+    const sinavTarih = $("amSinavTarih").value || "";
+    const bugun = bugunIso();
+    const notlar = [
+      "[EHLİYET:" + ehliyet + "]", "[ESINAV:" + eSinav + "]", "[KAYIT:" + bugun + "]",
+      sinavTarih ? "[SINAV:" + sinavTarih + "]" : "",
+      eksik.length ? "[BEKLET:1]" : "",
+      "[ADAY_NO:" + yeniAdayNo() + "]", "[SUBE:" + $("amSube").value + "]",
+      temizNot($("amNot").value)
+    ].filter(Boolean).join(" ");
+    adaySaving = true;
+    $("amSaveBtn").disabled = true;
+    $("amSaveBtn").textContent = "Kaydediliyor...";
+    try {
+      const { data: aData, error: aErr } = await yaz("adaylar", "insert", {
+        kullanici_id: session.user.id,
+        ad_soyad: ad,
+        telefon: tel || null,
+        surus_seviyesi: $("amSeviye").value || "BİLİYOR",
+        baslangic_tarihi: bugun,
+        sinav_tarihi: sinavTarih || null,
+        notlar,
+        arsivlendi: false
+      });
+      if (aErr || !aData) { toast("Aday kaydedilemedi: " + ((aErr && aErr.message) || "")); return; }
+      const snf = m ? motorSinif(m) : "A2";
+      const { error: kErr } = await db.from("kurs_kayitlari").insert({
+        kullanici_id: session.user.id, aday_id: aData.id, ehliyet_sinifi: snf, mevcut_asama: snf,
+        toplam_ders_hakki: hedef, kalan_ders_hakki: hedef, baslangic_motosiklet_id: mId, motosiklet_id: mId, durum: "Aktif"
+      });
+      if (kErr) {
+        const { error: rbErr } = await db.from("adaylar").delete().eq("id", aData.id);
+        toast(rbErr ? ("Kısmi kayıt hatası! Kurs kaydı başarısız: " + kErr.message) : ("Kurs kaydı oluşturulamadı, aday geri alındı: " + kErr.message));
+        return;
+      }
+      $("adayModalBackdrop").classList.add("hidden");
+      toast(ad + " eklendi!");
+      await loadAll();
+    } finally {
+      adaySaving = false;
+      $("amSaveBtn").disabled = false;
+      $("amSaveBtn").textContent = "Adayı Kaydet";
+    }
+  }
+  $("btnAddAday").onclick = openAdayModal;
+  $("amClose").onclick = () => $("adayModalBackdrop").classList.add("hidden");
+  $("adayModalBackdrop").onclick = (e) => { if (e.target === $("adayModalBackdrop")) $("adayModalBackdrop").classList.add("hidden"); };
+  $("adayForm").onsubmit = saveAday;
+
+
+  // === v91 ADAYLAR, ADAY PROFILI, MOTOSIKLETLER & REALTIME SYNC ===
+  let alStatusFilter = "aktif";
+  let alClassFilter = "ALL";
+
+  function v91NormSinif(raw) {
+    const s = String(raw || "").trim().toUpperCase();
+    if (s.includes("A2_OTO") || s.includes("A2-OTO") || s.includes("A2 OTO") || s === "A2O") return "A2_OTO";
+    if (s.startsWith("A1")) return "A1";
+    if (s === "A") return "A";
+    return "A2";
+  }
+
+  function v91SinifEtiket(raw) {
+    const k = v91NormSinif(raw);
+    return k === "A2_OTO" ? "A2 Otomatik" : (k === "A2" ? "A2 Manuel" : k);
+  }
+
+  function openAdayListModal() {
+    $("adayListModalBackdrop").classList.remove("hidden");
+    renderAdayListModal();
+  }
+
+  function renderAdayListModal() {
+    const q = String($("alSearch").value || "").trim().toLocaleLowerCase("tr-TR");
+    const list = adaylar.filter((a) => {
+      const snf = adaySinif(a.id);
+      const isArsiv = Boolean(a.arsivlendi);
+      const notTxt = String(a.notlar || "").toUpperCase();
+      const kaldi = notTxt.includes("KALDI:1") || notTxt.includes("SINAV_SONUC:KALDI");
+      const gecti = !kaldi && (isArsiv && !notTxt.includes("DURUM:PASIF") || notTxt.includes("SINAV_SONUC:GECTI"));
+      const pasif = notTxt.includes("DURUM:PASIF");
+      if (alStatusFilter === "aktif" && (isArsiv || pasif)) return false;
+      if (alStatusFilter === "arsiv" && !isArsiv && !pasif) return false;
+      if (alStatusFilter === "gecti" && !gecti) return false;
+      if (alStatusFilter === "kaldi" && !kaldi) return false;
+      if (alClassFilter !== "ALL" && snf !== alClassFilter) return false;
+      if (q) {
+        const hay = (String(a.ad_soyad || "") + " " + String(a.telefon || "")).toLocaleLowerCase("tr-TR");
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    $("alSummary").textContent = "Gösterilen: " + list.length + " aday (dersi olmayan yeni adaylar dahil)";
+    if (!list.length) {
+      $("alList").innerHTML = '<div style="padding:14px;color:#64748b;">Eşleşen aday bulunamadı.</div>';
+      return;
+    }
+    $("alList").innerHTML = list.map((a) => {
+      const k = kurslar.find((x) => String(x.aday_id) === String(a.id)) || {};
+      const snf = adaySinif(a.id);
+      const bCls = snf === "A2_OTO" ? "a2o" : (snf === "A" ? "a" : (snf === "A1" ? "a1" : ""));
+      const aDers = dersler.filter((d) => String(d.aday_id) === String(a.id) && d.durum !== "İPTAL EDİLDİ");
+      const tamam = aDers.filter((d) => d.durum === "GELDİ").length;
+      const m = motorMap[k.motosiklet_id] || motorMap[k.baslangic_motosiklet_id] || null;
+      return '<div class="v91-card" data-ap-id="' + esc(a.id) + '">' +
+        '<h4>' + esc(a.ad_soyad || "Aday") + '</h4>' +
+        '<div class="v91-meta">' +
+          '<span class="v91-badge ' + bCls + '">' + esc(v91SinifEtiket(snf)) + '</span>' +
+          '<span class="v91-badge">' + esc(a.surus_seviyesi || "BİLİYOR") + '</span><br/>' +
+          (a.telefon ? ('Tel: <a href="tel:' + esc(a.telefon) + '" onclick="event.stopPropagation()">' + esc(a.telefon) + '</a><br/>') : '') +
+          'Motor: ' + esc(m ? ((m.model || "") + " " + (m.plaka || "")).trim() : "Atanmadı") + '<br/>' +
+          'Ders: ' + tamam + ' tamam / ' + aDers.length + ' atandı' +
+        '</div></div>';
+    }).join("");
+    $("alList").querySelectorAll("[data-ap-id]").forEach((el) => {
+      el.onclick = () => openAdayProfilModal(el.dataset.apId);
+    });
+  }
+
+  function openAdayProfilModal(adayId) {
+    const a = adayMap[adayId] || adaylar.find((x) => String(x.id) === String(adayId));
+    if (!a) return;
+    const k = adayKurs(a.id);
+    const snf = adaySinif(a.id);
+    const aDers = dersler.filter((d) => String(d.aday_id) === String(a.id)).sort((x, y) => String(x.ders_tarihi || "").localeCompare(String(y.ders_tarihi || "")) || String(x.baslangic_saati || "").localeCompare(String(y.baslangic_saati || "")));
+    const aktif = aDers.filter((d) => d.durum !== "İPTAL EDİLDİ");
+    const geldi = aktif.filter((d) => d.durum === "GELDİ").length;
+    const gelmedi = aktif.filter((d) => d.durum === "GELMEDİ").length;
+    const iptal = aDers.length - aktif.length;
+    const m = sabitMotor(a.id);
+    const sinavTarih = String(a.sinav_tarihi || (String(a.notlar || "").match(/\[SINAV:(\d{4}-\d{2}-\d{2})\]/i) || [])[1] || "").slice(0, 10);
+    const alan = (etiket, ic) => '<div class="fg"><label>' + etiket + '</label>' + ic + '</div>';
+    $("apTitle").textContent = (a.ad_soyad || "Aday") + " — " + v91SinifEtiket(snf);
+    $("apBody").innerHTML =
+      '<div class="v91-meta" style="margin-bottom:10px;">' +
+        '<b>Şube:</b> ' + (subeKod(a) === "AVCILAR" ? "Avcılar" : "Beylikdüzü") + ' · <b>Ders:</b> Atanan ' + aktif.length + ' · Tamamlanan ' + geldi + ' · Gelmedi ' + gelmedi + ' · İptal ' + iptal +
+      '</div>' +
+      '<div class="ap-form">' +
+        alan("Ad Soyad", '<input id="apAd" type="text" value="' + esc(a.ad_soyad || "") + '">') +
+        alan("Telefon", '<input id="apTel" type="tel" value="' + esc(a.telefon || "") + '">') +
+        alan("Sürüş Seviyesi", '<select id="apSeviye"><option value="BİLİYOR">BİLİYOR</option><option value="BİLMİYOR">BİLMİYOR</option></select>') +
+        alan("Motosiklet / Sınıf", '<select id="apMotor">' + motorSecenekleri(m && m.id) + '</select>') +
+        alan("Ders Hedefi", '<input id="apHedef" type="number" min="7" max="30" value="' + esc((k && k.toplam_ders_hakki) || 7) + '">') +
+        alan("Sınav Tarihi", '<input id="apSinav" type="date" value="' + esc(sinavTarih) + '">') +
+        alan("Not", '<input id="apNot" type="text" value="' + esc(temizNot(a.notlar)) + '">') +
+      '</div>' +
+      '<div class="v91-row" style="margin:10px 0 14px;">' +
+        '<button type="button" class="t-btn btn-add" id="apSaveBtn">Kaydet</button>' +
+        '<button type="button" class="t-btn btn-wp" id="apDersBtn">+ Ders Ekle</button>' +
+        '<button type="button" class="t-btn btn-wp-alt" id="apPlanBtn">Otomatik Planla</button>' +
+        '<button type="button" class="t-btn btn-ghost" id="apAnaBtn">Ana Uygulamada Aç</button>' +
+        '<button type="button" class="t-btn btn-ghost" id="apArsivBtn">' + (a.arsivlendi ? "Arşivden Çıkar" : "Arşivle") + '</button>' +
+      '</div>' +
+      '<h4 style="margin:6px 0;">Ders Geçmişi (' + aDers.length + ')</h4>' +
+      '<div class="v91-list" style="max-height:42vh;">' +
+        (aDers.length ? aDers.map((d) => {
+          const dm = motorMap[d.motosiklet_id] || null;
+          return '<div class="v91-card" data-ap-lesson="' + esc(d.id) + '">' +
+            '<b>' + esc(trFullDate(d.ders_tarihi)) + ' · ' + esc(String(d.baslangic_saati || "").slice(0, 5)) + '</b>' +
+            '<div class="v91-meta">' + esc(d.durum || "PLANLANDI") + ' · ' + esc(d.ders_tipi || "Normal") + (dm ? (' · ' + esc(dm.plaka || "")) : '') + '</div></div>';
+        }).join("") : '<div style="color:#64748b;padding:8px;">Henüz atanmış ders yok.</div>') +
+      '</div>';
+    $("apSeviye").value = bilmeyen(a) ? "BİLMİYOR" : "BİLİYOR";
+    $("apMotor").value = m ? m.id : "";
+    $("adayProfilModalBackdrop").classList.remove("hidden");
+    const kapat = () => $("adayProfilModalBackdrop").classList.add("hidden");
+    $("apBody").querySelectorAll("[data-ap-lesson]").forEach((el) => {
+      el.onclick = () => {
+        const d = dersler.find((r) => String(r.id) === el.dataset.apLesson);
+        // Aday listesi de kapatılır; yoksa ders penceresi onun arkasında kalıyor
+        if (d) { kapat(); $("adayListModalBackdrop").classList.add("hidden"); openLessonModal(d.id, d.ders_tarihi); }
+      };
+    });
+    $("apDersBtn").onclick = () => { kapat(); $("adayListModalBackdrop").classList.add("hidden"); openLessonModal(null, bugunIso(), a.id); };
+    $("apPlanBtn").onclick = () => { location.href = "index.html?planla=" + encodeURIComponent(a.id); };
+    $("apAnaBtn").onclick = () => { location.href = "index.html?aday=" + encodeURIComponent(a.id); };
+    $("apSaveBtn").onclick = () => adayGuncelle(a.id);
+    $("apArsivBtn").onclick = async () => {
+      const yeni = !a.arsivlendi;
+      const bekleyen = dersler.filter((d) => String(d.aday_id) === String(a.id) && d.durum === "PLANLANDI" && gelecekte(d));
+      if (yeni && !confirm(a.ad_soyad + " arşivlensin mi?" + (bekleyen.length ? "\n" + bekleyen.length + " ileri tarihli dersi iptal edilecek. Geçmiş dersler olduğu gibi kalır." : ""))) return;
+      const { error } = await db.from("adaylar").update({ arsivlendi: yeni }).eq("id", a.id);
+      if (error) { toast("İşlem başarısız: " + error.message); return; }
+      if (yeni && bekleyen.length) {
+        const { error: iErr } = await db.from("dersler").update({ durum: "İPTAL EDİLDİ" }).in("id", bekleyen.map((d) => d.id));
+        if (iErr) toast("Planlı dersler iptal edilemedi: " + iErr.message);
+      }
+      toast(yeni ? "Aday arşivlendi." : "Aday arşivden çıkarıldı.");
+      await loadAll();
+      kapat();
+      renderAdayListModal();
+    };
+  }
+  async function adayGuncelle(adayId) {
+    const a = adayMap[adayId];
+    if (!a || adaySaving) return;
+    const ad = $("apAd").value.trim();
+    if (!ad) { toast("Ad soyad boş olamaz."); return; }
+    const sinav = $("apSinav").value || "";
+    const mId = $("apMotor").value || null;
+    const m = mId ? motorMap[mId] : null;
+    const hedef = Math.max(7, parseInt($("apHedef").value, 10) || 7);
+    const eskiSinav = String(a.sinav_tarihi || "").slice(0, 10);
+    const degisen = sinav ? { SINAV: sinav } : (eskiSinav ? { SINAV: "" } : {});
+    const veri = {
+      ad_soyad: ad,
+      telefon: $("apTel").value.trim() || null,
+      surus_seviyesi: $("apSeviye").value,
+      notlar: notKur(a.notlar, $("apNot").value, degisen)
+    };
+    if (sinav || eskiSinav) veri.sinav_tarihi = sinav || null;
+    adaySaving = true;
+    try {
+      const { error } = await yaz("adaylar", "update", veri, a.id);
+      if (error) { toast("Güncellenemedi: " + error.message); return; }
+      const k = adayKurs(a.id);
+      const snf = m ? motorSinif(m) : adaySinif(a.id);
+      const kursVeri = { motosiklet_id: mId, baslangic_motosiklet_id: mId, toplam_ders_hakki: hedef, ehliyet_sinifi: snf, mevcut_asama: snf };
+      let kErr = null;
+      if (k) kErr = (await db.from("kurs_kayitlari").update(kursVeri).eq("id", k.id)).error;
+      else kErr = (await db.from("kurs_kayitlari").insert(Object.assign({ kullanici_id: session.user.id, aday_id: a.id, kalan_ders_hakki: hedef, durum: "Aktif" }, kursVeri))).error;
+      if (kErr) { toast("Motor kaydedilemedi: " + kErr.message); return; }
+      // Sabit motor değiştiyse gelecekteki planlı dersleri boşsa yeni motora aktar
+      let aktarilan = 0, cakisan = 0;
+      const kalanDersler = [];
+      const eskiMotor = k && (k.motosiklet_id || k.baslangic_motosiklet_id);
+      if (m && String(eskiMotor || "") !== String(mId)) {
+        const gelecek = dersler.filter((d) => String(d.aday_id) === String(a.id) && d.durum === "PLANLANDI" && gelecekte(d) && String(d.motosiklet_id || "") !== String(mId));
+        for (const d of gelecek) {
+          const sira = dersSirasi(a.id, d.ders_tarihi, d.baslangic_saati, d.id);
+          if (snf === "A" && sira <= (bilmeyen(a) ? 3 : 2) && String(d.asama || "") === "A2") continue;
+          const dolu = aktifDersler(d.id).some((x) => x.ders_tarihi === d.ders_tarihi && Math.abs(dakika(x.baslangic_saati) - dakika(d.baslangic_saati)) < 60 && String(x.motosiklet_id || "") === String(mId));
+          if (dolu || !motorCalisir(m)) { cakisan++; kalanDersler.push(trDateLabel(String(d.ders_tarihi).slice(0, 10)) + " " + String(d.baslangic_saati).slice(0, 5)); continue; }
+          const { error: dErr } = await yaz("dersler", "update", { motosiklet_id: mId, asama: snf }, d.id);
+          if (!dErr) aktarilan++;
+        }
+      }
+      if (kalanDersler.length) alert("Yeni motosiklet bu saatlerde dolu veya bakımda olduğu için şu dersler eski motosiklette kaldı:\n" + kalanDersler.join("\n") + "\n\nAday tek motosiklete binmeli: bu dersleri başka saate taşıyın.");
+      toast(cakisan ? ("Kaydedildi. " + aktarilan + " ders yeni motora aktarıldı, " + cakisan + " derste çakışma var.") : (aktarilan ? "Kaydedildi, " + aktarilan + " ders yeni motora aktarıldı." : "Aday bilgileri güncellendi."));
+      await loadAll();
+      renderAdayListModal();
+      openAdayProfilModal(a.id);
+    } finally {
+      adaySaving = false;
+    }
+  }
+  function openMotorListModal() {
+    $("motorListModalBackdrop").classList.remove("hidden");
+    renderMotorListModal();
+  }
+
+  function renderMotorListModal() {
+    $("mlList").innerHTML = motorlar.map((m) => {
+      const durum = String(m.durum || "Aktif").toLowerCase();
+      const bakimda = durum === "bakimda";
+      const aktif = durum !== "pasif" && !bakimda;
+      const atanmis = kurslar.filter((k) => String(k.motosiklet_id || k.baslangic_motosiklet_id) === String(m.id) && adayMap[k.aday_id] && !adayMap[k.aday_id].arsivlendi).length;
+      const planli = dersler.filter((d) => String(d.motosiklet_id) === String(m.id) && d.durum === "PLANLANDI" && d.ders_tarihi >= bugunIso()).length;
+      return '<div class="v91-card">' +
+        '<h4>' + esc((m.marka || "") + " " + (m.model || "")) + ' (' + esc(m.plaka || "-") + ')</h4>' +
+        '<div class="v91-meta">' +
+          '<span class="v91-badge">' + esc(v91SinifEtiket(motorSinif(m))) + '</span>' +
+          '<span class="v91-badge ' + (aktif ? "a1" : "err") + '">' + (bakimda ? "Bakımda" : (aktif ? "Aktif" : "Pasif")) + '</span><br/>' +
+          'Atanan aktif aday: ' + atanmis + ' · Planlı ders: ' + planli +
+        '</div>' +
+        '<div class="v91-row">' +
+          '<button type="button" class="v91-chip" data-ml-edit="' + esc(m.id) + '">Düzenle</button>' +
+          (bakimda ? '<span class="v91-meta">Bakımı ana uygulamadan bitirin</span>' : '<button type="button" class="v91-chip" data-ml-toggle="' + esc(m.id) + '">' + (aktif ? "Pasife Al" : "Aktifleştir") + '</button>') +
+          '<button type="button" class="v91-chip" data-ml-del="' + esc(m.id) + '">Sil</button>' +
+        '</div></div>';
+    }).join("") || '<div style="padding:10px;color:#64748b;">Henüz motosiklet yok.</div>';
+    $("mlList").querySelectorAll("[data-ml-toggle]").forEach((btn) => {
+      btn.onclick = async () => {
+        const m = motorMap[btn.dataset.mlToggle];
+        if (!m) return;
+        const yeniDurum = String(m.durum || "Aktif").toLowerCase() === "pasif" ? "Aktif" : "Pasif";
+        const planli = dersler.filter((d) => String(d.motosiklet_id) === String(m.id) && d.durum === "PLANLANDI" && d.ders_tarihi >= bugunIso()).length;
+        if (yeniDurum === "Pasif" && planli && !confirm("Bu motosiklette " + planli + " planlı ders var. Yine de pasife alınsın mı?")) return;
+        const { error } = await db.from("motosikletler").update({ durum: yeniDurum }).eq("id", m.id);
+        if (error) { toast("Motosiklet güncellenemedi: " + error.message); return; }
+        toast("Durum güncellendi: " + yeniDurum);
+        await loadAll();
+        renderMotorListModal();
+      };
+    });
+    $("mlList").querySelectorAll("[data-ml-edit]").forEach((btn) => {
+      btn.onclick = () => {
+        const m = motorMap[btn.dataset.mlEdit];
+        if (!m) return;
+        editingMotorId = m.id;
+        $("mlPlaka").value = m.plaka || "";
+        $("mlMarka").value = m.marka || "";
+        $("mlModel").value = m.model || "";
+        $("mlSinif").value = motorSinif(m);
+        motorFormDurumu();
+        $("mlForm").scrollIntoView({ block: "nearest" });
+      };
+    });
+    $("mlList").querySelectorAll("[data-ml-del]").forEach((btn) => {
+      btn.onclick = async () => {
+        const m = motorMap[btn.dataset.mlDel];
+        if (!m) return;
+        if (dersler.some((d) => String(d.motosiklet_id) === String(m.id)) || kurslar.some((k) => String(k.motosiklet_id) === String(m.id) || String(k.baslangic_motosiklet_id) === String(m.id))) {
+          toast("Derslerde veya adayda kullanılan motosiklet silinemez. Pasife alın."); return;
+        }
+        if (!confirm((m.plaka || "Motosiklet") + " silinsin mi?")) return;
+        const { error } = await db.from("motosikletler").delete().eq("id", m.id);
+        if (error) { toast("Silinemedi: " + error.message); return; }
+        toast("Motosiklet silindi.");
+        await loadAll();
+        renderMotorListModal();
+      };
+    });
+  }
+  function motorFormDurumu() {
+    $("mlFormTitle").textContent = editingMotorId ? "Motosikleti Düzenle" : "Yeni Motosiklet Ekle";
+    $("mlSaveBtn").textContent = editingMotorId ? "Değişikliği Kaydet" : "+ Kaydet";
+    $("mlCancelEdit").classList.toggle("hidden", !editingMotorId);
+  }
+  $("btnOpenAdaylar").onclick = openAdayListModal;
+  $("alClose").onclick = () => $("adayListModalBackdrop").classList.add("hidden");
+  $("alSearch").oninput = renderAdayListModal;
+  $("alStatusBar").querySelectorAll(".v91-chip").forEach((b) => {
+    b.onclick = () => {
+      $("alStatusBar").querySelectorAll(".v91-chip").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      alStatusFilter = b.dataset.st;
+      renderAdayListModal();
+    };
+  });
+  $("alClassBar").querySelectorAll(".v91-chip").forEach((b) => {
+    b.onclick = () => {
+      $("alClassBar").querySelectorAll(".v91-chip").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      alClassFilter = b.dataset.cl;
+      renderAdayListModal();
+    };
+  });
+  $("apClose").onclick = () => $("adayProfilModalBackdrop").classList.add("hidden");
+  $("btnOpenMotorlar").onclick = openMotorListModal;
+  $("mlClose").onclick = () => $("motorListModalBackdrop").classList.add("hidden");
+  $("mlForm").onsubmit = async (e) => {
+    e.preventDefault();
+    if (!session) return;
+    const plaka = $("mlPlaka").value.trim().toUpperCase();
+    const snf = $("mlSinif").value;
+    const kod = plaka.replace(/\s+/g, "");
+    if (motorlar.some((m) => String(m.id) !== String(editingMotorId || "") && String(m.plaka || "").replace(/\s+/g, "").toUpperCase() === kod)) { toast("Bu plaka zaten kayıtlı."); return; }
+    const veri = {
+      plaka,
+      marka: $("mlMarka").value.trim(),
+      model: $("mlModel").value.trim(),
+      ehliyet_sinifi: snf,
+      vites_tipi: snf === "A2_OTO" ? "OTOMATIK" : "MANUEL"
+    };
+    const { error } = editingMotorId
+      ? await yaz("motosikletler", "update", veri, editingMotorId)
+      : await yaz("motosikletler", "insert", Object.assign({ kullanici_id: session.user.id, guncel_km: 0, bakim_araligi_km: 5000, durum: "Aktif" }, veri));
+    if (error) { toast("Motosiklet kaydedilemedi: " + error.message); return; }
+    toast(editingMotorId ? "Motosiklet güncellendi." : "Motosiklet eklendi.");
+    editingMotorId = null;
+    $("mlForm").reset();
+    motorFormDurumu();
+    await loadAll();
+    renderMotorListModal();
+  };
+  $("mlCancelEdit").onclick = () => { editingMotorId = null; $("mlForm").reset(); motorFormDurumu(); };
+
+  // Realtime + Visibility + Focus Sync for takvim.html
+  let _takSyncInFlight = false;
+  let _takSyncPending = false;
+  let _takSyncTimer = null;
+  let _takChannel = null;
+  async function takSafeRefresh() {
+    if (!session || !session.user) return;
+    if (_takSyncInFlight) { _takSyncPending = true; return; }
+    _takSyncInFlight = true;
+    try {
+      await loadAll();
+      if (!$("adayListModalBackdrop").classList.contains("hidden")) renderAdayListModal();
+      if (!$("motorListModalBackdrop").classList.contains("hidden")) renderMotorListModal();
+    } catch (_e) {
+      console.warn("[takSync]", _e?.message || _e);
+    } finally {
+      _takSyncInFlight = false;
+      if (_takSyncPending) { _takSyncPending = false; setTimeout(takSafeRefresh, 400); }
+    }
+  }
+  function takBindRealtime() {
+    if (_takChannel || !db || typeof db.channel !== "function" || !session?.user?.id) return;
+    try {
+      const ch = db.channel("tak-v91-sync-" + session.user.id);
+      ["adaylar", "kurs_kayitlari", "motosikletler", "dersler", "ozel_dersler", "sinav_gorevleri"].forEach((tbl) => {
+        ch.on("postgres_changes", { event: "*", schema: "public", table: tbl }, () => {
+          clearTimeout(_takSyncTimer);
+          _takSyncTimer = setTimeout(takSafeRefresh, 350);
+        });
+      });
+      ch.subscribe();
+      _takChannel = ch;
+    } catch (_e) {}
+  }
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") takSafeRefresh();
+  });
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener("focus", () => takSafeRefresh());
+  if (typeof setInterval === "function") setInterval(() => {
+    if (document.visibilityState === "visible" && session?.user?.id) {
+      takBindRealtime();
+      takSafeRefresh();
+    }
+  }, 25000);
+  if (typeof setTimeout === "function") setTimeout(takBindRealtime, 1500);
+
+  init();
+})();
+</script>
+
+
+</body>
+</html>
