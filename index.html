@@ -746,6 +746,8 @@
       font-size: 14px;
       outline: none;
     }
+    /* iPhone: tarih kutusu kartın dışına taşmasın */
+    input[type="date"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; min-height: 42px; }
     input:focus, select:focus, textarea:focus {
       border-color: var(--amber);
     }
@@ -2024,10 +2026,10 @@
       <div class="card">
         <div class="card-head">
           <span class="card-title">Akıllı Otomatik Ders Planlama</span>
-          <span class="tag tag-warn">7 Ders • Önce açık günler dolar</span>
+          <span class="tag tag-warn">7 Ders • En az 1 Dış Parkur</span>
         </div>
         <div class="sub" style="margin-bottom:10px;">
-          Önce açılmış günleri doldurur: her saati 2 kişiye tamamlar, sonra aynı günde yeni saat açar; yer kalmazsa yeni gün açar. Aynı saatte aynı motosikleti iki adaya yazmaz. Sınavdan önceki Çarşamba–Cuma günlerinde, yer kalmazsa 3. kişiyi yazabilir. Dış Parkur (15:00 / 16:00) en fazla 2 ders ve 4 kişidir; "Bilmiyor" adaya ilk 3 derste yazılmaz. A sınıfında bilen ilk 2, bilmeyen ilk 3 ders A2 ile planlanır. Onayınız olmadan kayıt yazılmaz.
+          Önce açılmış günleri doldurur: her saati 2 kişiye tamamlar, sonra aynı günde yeni saat açar; yer kalmazsa yeni gün açar. Aynı saatte aynı motosikleti iki adaya yazmaz. Sınavdan önceki Çarşamba–Cuma günlerinde, yer kalmazsa 3. kişiyi yazabilir. Her adaya en az 1 Dış Parkur (15:00 / 16:00) yazılır; en fazla 2 ders ve saatte 4 kişidir; "Bilmiyor" adaya ilk 3 derste yazılmaz (A sınıfında yer kalmazsa 3. derste olabilir). Kurallara uyan yer yoksa ön izlemede uyarı görünür. A sınıfında bilen ilk 2, bilmeyen ilk 3 ders A2 ile planlanır. Onayınız olmadan kayıt yazılmaz.
         </div>
         <div class="grid-2">
           <div><label>Aday</label><select id="planAday"></select></div>
@@ -2654,7 +2656,7 @@
             data: null,
             error: {
               ...res.error,
-              message: `Veritabanı '${table}' kısıtı (CHECK) girilen değeri kabul etmiyor (ör. A1 veya A2_OTO sınıfı). Kayıt değiştirilmeden durduruldu; supabase_migration_v5_4sinif.sql dosyasını çalıştırın.`
+              message: `Veritabanı '${table}' kısıtı (CHECK) girilen değeri kabul etmiyor (ör. A1 veya A2_OTO sınıfı). Kayıt yapılmadı; veritabanı düzeltme komutu (SQL) çalıştırılmalı.`
             }
           };
         }
@@ -4327,6 +4329,7 @@
       ciftDers: 1e8,       // aynı gün 2. ders
       sonDersUzak: 1.5e7,  // son ders sınav haftasının dışında
       yeniGun: 1e7,        // yeni gün açmak
+      disYok: 3e6,         // adaya hiç Dış Parkur yazılmaması (her adaya en az 1; yalnız bunun için yeni gün açılmaz)
       tatil: 1e6,          // yeni gün resmî tatile denk geliyor
       sart: 1e6,           // yalnızca yer kalmazsa uygulanan esneklik
       sinavUcuncu: 50000,  // sınav haftasında 3. kişi
@@ -4417,6 +4420,9 @@
       const mevcutTarihler = mevcut.map(d => d.ders_tarihi);
       const sonMevcut = mevcutTarihler.length ? mevcutTarihler[mevcutTarihler.length - 1] : "";
       const mevcutDis = sube === "AVCILAR" ? 0 : mevcut.filter(d => isDisParkurSaat(d.baslangic_saati)).length;
+      // Her adaya en az 1 Dış Parkur: mevcut dersinde yoksa ve ders sayısı izin veriyorsa plana girmeli
+      const disGerekli = sube !== "AVCILAR" && !mevcutDis
+        && Array.from({ length: hedefToplam }, (_, i) => i + 1).some(no => disParkurDersUygunMu(aday, no));
       const simdiDk = simdi.totalMin;
       const saatDk = (s) => parseInt(s, 10) * 60 + (parseInt(String(s).split(":")[1], 10) || 0);
       const saatOnbellek = new Map();
@@ -4456,7 +4462,7 @@
         if (dis) {
           const durum = disParkurDurumu(aday, no);
           if (!durum || n >= OTO_KISI_DIS_PARKUR) return null;
-          if (n === 0) m = OTO_M.disBos;
+          if (n === 0) m = OTO_M.disBos + (saat === "15:00" ? 5 : 0); // boş saat açılacaksa önce 16:00
           else if (n >= OTO_KISI_NORMAL) m = OTO_M.disEk + n * 10;
           if (durum === "sart") { m += OTO_M.sart; esneklik.push("disA3"); }
         } else if (n === 0) {
@@ -4547,6 +4553,7 @@
               for (let k = 1; k < zincir.length; k++) toplam += otoAralikMaliyeti(zincir[k - 1], zincir[k]);
               toplam += sonDersMaliyeti(zincir[zincir.length - 1]);
             }
+            if (disGerekli && st.dis === 0) toplam += OTO_M.disYok;
             if (!enIyi || toplam < enIyi.toplam) enIyi = { toplam, st };
             if (st.p >= kalan) continue;
             for (let j = i + 1; j < N; j++) {
@@ -4656,6 +4663,12 @@
         const calismayan = [...new Set(eksikDersNolar.map(n => adayDersMotoru(adayId, sinifNo(n))).filter(m => m && !motorCalisiyorMu(m)))];
         calismayan.forEach(m => uyarilar.push(`Adayın motosikleti ${adayMotorEtiketi(m)} ${m.durum === "Bakimda" ? "bakımda" : "pasif"}; aday başka motosiklete yazılmadığı için bu motordaki dersler planlanmadı.`));
         uyarilar.push(`${eksikDersNolar.map(n => n + ". ders").join(", ")} için adayın kendi motosikletinin boş olduğu, kurallara uygun gün/saat kalmadı. Kaydedip eksik dersi elle ekleyebilirsiniz.`);
+      }
+
+      if (disGerekli && plan.length && !plan.some(p => isDisParkurSaat(p.baslangic_saati))) {
+        uyarilar.unshift(uygunSaatSet.size && !DIS_PARKUR_SAATLER.some(s => uygunSaatSet.has(s))
+          ? "⚠️ Dış Parkur yazılamadı: adayın seçtiği saatlerde 15:00 / 16:00 yok."
+          : "⚠️ Dış Parkur yazılamadı: kurallara uyan 15:00 / 16:00 yeri bulunamadı (yalnız Dış Parkur için yeni gün açılmaz).");
       }
 
       return { plan, uyarilar, bilgi, eksikDersNolar, hedefKalan: kalan };
@@ -9279,7 +9292,7 @@
         }
         if (/violates check constraint|check constraint/i.test(errMsg)) {
           // Sessiz A1/A2_OTO -> A2 dönüşümü KALDIRILDI: hiçbir adayın ehliyet sınıfı otomatik değiştirilmez!
-          error = { ...error, message: "Veritabanı 'dersler' kısıtı (CHECK) girilen sınıf değerini kabul etmiyor (ör. A1 veya A2_OTO). Kayıt değiştirilmeden durduruldu; supabase_migration_v5_4sinif.sql dosyasını çalıştırın." };
+          error = { ...error, message: "Veritabanı 'dersler' kısıtı (CHECK) girilen sınıf değerini kabul etmiyor (ör. A1 veya A2_OTO). Kayıt yapılmadı; veritabanı düzeltme komutu (SQL) çalıştırılmalı." };
           break;
         }
         break;
@@ -10046,7 +10059,7 @@
           const onizlemeSay = gorunenGrp.length;
           const gosterilenler = gorunenGrp.slice(0, onizlemeSay);
           const kalanSay = gorunenGrp.length - gosterilenler.length;
-          const doluEtiket = grp.length >= 10 ? "10 / 10 Dolu" : `${grp.length} / 10 Kalan`;
+          const doluEtiket = grp.length >= 10 ? "10 / 10 Dolu" : `${10 - grp.length} Boş Yer`;
           return `
           <div style="margin-bottom:10px;border:1px solid rgba(148,163,184,0.22);border-top:3px solid ${pal.top};border-radius:14px;background:rgba(15,23,42,0.86);overflow:hidden;">
             <div onclick="sgListeGenisletToggle(${gIdx})" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px 7px 12px;cursor:pointer;">
