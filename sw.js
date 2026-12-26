@@ -1,9 +1,15 @@
-const CACHE_NAME = "motosiklet-derslerim-v93";
-const SHELL_ASSETS = ["./", "./index.html", "./manifest.json"];
+const CACHE_NAME = "motosiklet-derslerim-v95";
+const SHELL_ASSETS = ["./", "./index.html", "./takvim.html", "./manifest.json"];
+// Veritabanı kütüphanesi: internetsiz açılışta da hazır olsun
+const DB_KUTUPHANE = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(SHELL_ASSETS).then(() =>
+        fetch(DB_KUTUPHANE, { mode: "no-cors" }).then((res) => cache.put(DB_KUTUPHANE, res)).catch(() => {})
+      )
+    ).catch(() => {})
   );
   self.skipWaiting();
 });
@@ -23,7 +29,23 @@ self.addEventListener("fetch", (event) => {
   const url = req.url || "";
   if (url.includes("supabase.co")) return;
 
-  const isNavOrShell = req.mode === "navigate" || url.endsWith("/") || url.includes("index.html") || url.includes("manifest.json");
+  // Kütüphane: internet varken her zaman sunucudan, yokken saklanan kopyadan
+  if (url.startsWith("https://cdn.jsdelivr.net/")) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && (res.ok || res.type === "opaque")) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req, { ignoreVary: true }).then((c) => c || Response.error()))
+    );
+    return;
+  }
+
+  const isNavOrShell = req.mode === "navigate" || url.endsWith("/") || url.includes("index.html") || url.includes("takvim.html") || url.includes("manifest.json");
   if (isNavOrShell) {
     event.respondWith(
       fetch(req, { cache: "no-store" })
@@ -103,7 +125,7 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const client of list) {
-        if (client.url && "focus" in client) {
+        if (client.url && !client.url.includes("takvim.html") && "focus" in client) {
           if (data.adayId || data.tarih) {
             try {
               client.postMessage({ type: "MOTO_NOTIF_CLICK", adayId: data.adayId || "", tarih: data.tarih || "" });
