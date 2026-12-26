@@ -2007,7 +2007,7 @@
           <details class="p-other-details">
             <summary>Diğer İşlemler ▾</summary>
             <div class="row" style="gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm btn-amber hidden" id="btnProfilOgrendi" onclick="adayOgrendiToggle(state.seciliAdayId)">✓ İlk Derste Öğrendi</button>
+              <button type="button" class="btn btn-sm btn-amber hidden" id="btnProfilOgrendi" onclick="adayOgrendiToggle(state.seciliAdayId)">✓ Öğrendi</button>
               <button type="button" class="btn btn-sm" onclick="adayDurumDegistir('Pasif')">Pasife Al</button>
               <button type="button" class="btn btn-sm" onclick="adayDurumDegistir('Gecmis')">Geçmişe Taşı</button>
               <button type="button" class="btn btn-sm" onclick="adayDurumDegistir('Aktif')">Aktife Al</button>
@@ -2024,10 +2024,10 @@
       <div class="card">
         <div class="card-head">
           <span class="card-title">Akıllı Otomatik Ders Planlama</span>
-          <span class="tag tag-warn">7 Ders • Perşembe & Cuma Dengesi</span>
+          <span class="tag tag-warn">7 Ders • Önce açık günler dolar</span>
         </div>
         <div class="sub" style="margin-bottom:10px;">
-          Sınavdan geriye doğru ~3 gün aralıklarla planlar, son dersi sınavdan önceki uygun son iş gününe yerleştirir, ilk dersi kayıttan en az 3 gün sonraya koyar, 16:00'yı yalnızca normal saatler dolduğunda kullanır, A sınıfında bilen ilk 2, bilmeyen ilk 3 dersi A2 ile planlar, ilk 3 derste BİLİYOR/BİLMİYOR dengesini korur ve onayınız olmadan kayıt yazmaz.
+          Önce açılmış günleri doldurur: her saati 2 kişiye tamamlar, sonra aynı günde yeni saat açar; yer kalmazsa yeni gün açar. Aynı saatte aynı motosikleti iki adaya yazmaz. Sınavdan önceki Çarşamba–Cuma günlerinde, yer kalmazsa 3. kişiyi yazabilir. Dış Parkur (15:00 / 16:00) en fazla 2 ders ve 4 kişidir; "Bilmiyor" adaya ilk 3 derste yazılmaz. A sınıfında bilen ilk 2, bilmeyen ilk 3 ders A2 ile planlanır. Onayınız olmadan kayıt yazılmaz.
         </div>
         <div class="grid-2">
           <div><label>Aday</label><select id="planAday"></select></div>
@@ -2087,8 +2087,8 @@
             <div>
               <label>Görev Süresi</label>
               <select id="sgTur">
-                <option value="TAM">Tam Gün (07:00 – 16:30 • 9,5 Saat)</option>
-                <option value="BES">Yarım / 5 Saatlik Görev (5 Saat)</option>
+                <option value="TAM">Tam Gün (07:30 – 17:00 • 9,5 Saat)</option>
+                <option value="BES">Yarım Gün (07:30 – 12:30 • 5 Saat)</option>
                 <option value="ADAY">Aday Sayısına Göre (45 dk + 12:15–13:00 Mola)</option>
               </select>
             </div>
@@ -2768,6 +2768,17 @@
         .localeCompare(`${b?.ders_tarihi || ""} ${String(b?.baslangic_saati || "").slice(0, 5)}`);
     }
 
+    // Sınav görevi: hazırlık 07:30'da başlar, sınav 08:30–16:45, motorlar otoparka bırakılınca 17:00'de mesai biter
+    const SINAV_MESAI_BASLANGIC = "07:30", SINAV_MESAI_BITIS = "17:00", SINAV_PARK_DK = 15;
+    // Uygulamanın eskiden kendiliğinden yazdığı 07:00 saatleri gösterimde düzeltilir (süre ve ücret aynı kalır, veritabanı değişmez)
+    function sinavMesaiDuzelt(liste) {
+      const eski = { "07:00-16:30": ["07:30", "17:00"], "07:00-12:00": ["07:30", "12:30"] };
+      return liste.map(g => {
+        const anahtar = `${String(g.mesai_baslangic || g.baslangic_saati || "").slice(0, 5)}-${String(g.mesai_bitis || g.bitis_saati || "").slice(0, 5)}`;
+        const yeni = eski[anahtar];
+        return yeni ? { ...g, mesai_baslangic: yeni[0], mesai_bitis: yeni[1], baslangic_saati: yeni[0], bitis_saati: yeni[1] } : g;
+      });
+    }
     const state = {
       user: null,
       adaylar: [],
@@ -2899,6 +2910,36 @@
         if (m) return m;
       }
       return null;
+    }
+    // KURAL: Adayın motosikleti ASLA kendiliğinden değişmez.
+    // Sabit motor o sınıftansa odur. A sınıfı adayın A2 derslerinde ise ilk A2 dersinde kullanılan motordur
+    // (o motor bakıma alınıp dersler elle başka motora aktarıldıysa, çalışan ilk motor). Henüz belli değilse null.
+    function motorCalisiyorMu(m) { return Boolean(m) && m.durum !== "Bakimda" && m.durum !== "Pasif"; }
+    function adayDersMotoru(adayId, dersSinifi) {
+      const hedef = normalizeAsama(dersSinifi);
+      const sabit = adaySabitMotorBul(adayId);
+      if (sabit && motorSinifi(sabit) === hedef) return sabit;
+      const kullanilan = state.dersler
+        .filter(d => String(d.aday_id) === String(adayId) && d.durum !== "İPTAL EDİLDİ")
+        .sort(dersSaatKarsilastir)
+        .map(d => motorBul(d.motosiklet_id))
+        .filter(m => m && motorSinifi(m) === hedef);
+      return kullanilan.find(motorCalisiyorMu) || kullanilan[0] || null;
+    }
+    // (tarih, saat) dersinin adaydaki sırası ve o dersin sınıfı (A sınıfında ilk dersler A2)
+    function adayDersSinifiBul(adayId, tarih, saat, haricDersId = "") {
+      const sira = state.dersler.filter(d => String(d.aday_id) === String(adayId) && d.durum !== "İPTAL EDİLDİ"
+        && String(d.id) !== String(haricDersId)
+        && (d.ders_tarihi < tarih || (d.ders_tarihi === tarih && String(d.baslangic_saati).slice(0, 5) < saat))).length + 1;
+      const sinif = adaySinifKodu(adayId);
+      const aday = adayBul(adayId);
+      return { sira, sinif: (sinif === "A" && sira <= aSinifiA2Sinir(aday)) ? "A2" : sinif };
+    }
+    function adayMotorEtiketi(m) { return m ? `${m.marka} ${m.model} (${m.plaka || "-"})` : ""; }
+    function motorYazilamazMesaji(m) {
+      if (!m) return "Bu saatte uygun boş motosiklet yok.";
+      if (!motorCalisiyorMu(m)) return `Adayın motosikleti ${adayMotorEtiketi(m)} ${m.durum === "Bakimda" ? "bakımda" : "pasif"}. Aday başka motosiklete yazılmaz.`;
+      return `Adayın motosikleti ${adayMotorEtiketi(m)} bu saatte yazılamıyor (dolu veya başka şubede). Başka saat seçin.`;
     }
     function sinavSonrasiEkDersSayisi(adayId, ehInfo = null) {
       const a = adayBul(adayId);
@@ -3252,10 +3293,11 @@
         saveLocal("moto_ogrendi_v26", m);
       } catch (_e) {}
       await adayNotlarGuncelleVeKaydet(a, { ogrendi: next });
-      toast(next ? "İlk derste öğrendi olarak işaretlendi! 2. derste çakışma engeli kalktı." : "Tekrar Bilmiyor kuralına alındı.");
+      toast(next ? "Öğrendi olarak işaretlendi. Artık diğer Bilmiyor adaylarla aynı derse yazılabilir." : "Tekrar Bilmiyor kuralına alındı.");
       if (typeof renderProfil === "function" && state.seciliAdayId === a.id) renderProfil(a.id);
       if (typeof renderAdaylar === "function") renderAdaylar();
       if (typeof renderTakvim === "function") renderTakvim();
+      if (state.aktifSekme === "gunluk-program" || state.aktifSekme === "ders-detay") renderAktifSekme();
     };
     window.adayBeceriIsaretle = async (adayId, beceri, hedefDurum) => {
       const a = adayBul(adayId);
@@ -3358,7 +3400,8 @@
         if (subeYolCakismasiVarMi(tarih, sa, adaySubeKodu(a))) return false;
         if (bilmeyenIlk2CakismaVarMi(a, tarih, sa)) return false;
         const sinif = adaySinifKodu(a.id);
-        return Boolean(uygunMotorSec(sinif, tarih, sa, null, [], true, null, adaySubeKodu(a)));
+        const sabit = adayDersMotoru(a.id, adayDersSinifiBul(a.id, tarih, sa).sinif);
+        return Boolean(uygunMotorSec(sabit ? motorSinifi(sabit) : sinif, tarih, sa, sabit?.id || null, [], false, null, adaySubeKodu(a)));
       }).slice(0, 5);
       if (!adaylar.length) return;
       $("genelModalBaslik").textContent = `Boşalan Saat: ${isoToTr(tarih)} • ${sa}`;
@@ -3755,9 +3798,9 @@
       const aySinav = sube === "AVCILAR" ? [] : (state.sinavGorevleri || []).filter(g => String(g.sinav_tarihi || "").startsWith(ym));
       const sinavGun = aySinav.length;
       const sinavSaat = aySinav.reduce((acc, g) => {
-        const bp = String(g.mesai_baslangic || "07:00").split(":").map(Number);
-        const ep = String(g.mesai_bitis || "16:30").split(":").map(Number);
-        return acc + Math.max(0, ((ep[0] ?? 16) + (ep[1] ?? 30) / 60) - ((bp[0] ?? 7) + (bp[1] ?? 0) / 60));
+        const bp = String(g.mesai_baslangic || SINAV_MESAI_BASLANGIC).split(":").map(Number);
+        const ep = String(g.mesai_bitis || SINAV_MESAI_BITIS).split(":").map(Number);
+        return acc + Math.max(0, ((ep[0] ?? 17) + (ep[1] ?? 0) / 60) - ((bp[0] ?? 7) + (bp[1] ?? 30) / 60));
       }, 0);
       const toplamCalismaSaati = normalSaat + sinavSaat;
       const calismaUcreti = Math.round(normalSaat * saatUcret + Math.round(sinavSaat * sinavSaatUcretiGet()));
@@ -3875,7 +3918,7 @@
         };
         row("#ffffff", "Normal Motosiklet Eğitimi", `${k.adaySayisi} farklı aday • ${k.normalDers} ayrı ders`, `${k.normalSaat} Saat`, `${k.normalDers} Ders`, "—", "—");
         if (k.sinavGun > 0) {
-          row("#f8fafc", `Sınav Görevi Mesaisi (${k.sinavGun} Gün)`, (Math.abs(k.sinavSaat - k.sinavGun * 9.5) < 0.01 ? "07:00 – 16:30 (günlük 9,5 saat)" : "Görevlerin gerçek saatleri toplamı"), `${k.sinavSaat.toFixed(1)} Saat`, `${k.sinavGun} Sınav Günü`, "—", "—");
+          row("#f8fafc", `Sınav Görevi Mesaisi (${k.sinavGun} Gün)`, (Math.abs(k.sinavSaat - k.sinavGun * 9.5) < 0.01 ? "07:30 – 17:00 (günlük 9,5 saat)" : "Görevlerin gerçek saatleri toplamı"), `${k.sinavSaat.toFixed(1)} Saat`, `${k.sinavGun} Sınav Günü`, "—", "—");
         }
         row("#eef2f6", "Toplam Çalışma Saati", k.sinavGun > 0 ? "Normal eğitim + sınav görevi mesaisi" : "Normal motosiklet eğitimi", `${k.toplamCalismaSaati.toFixed(k.toplamCalismaSaati % 1 ? 1 : 0)} Saat`, "", (k.sinavSaat > 0 && sinavSaatUcretiGet() !== k.saatUcret) ? `${k.saatUcret} / ${sinavSaatUcretiGet()} TL` : `${k.saatUcret} TL`, fmtTL(k.calismaUcreti));
         if (k.ayOzel.length) {
@@ -3956,7 +3999,7 @@
       ctx.fillStyle = "#ffffff"; ctx.font = "bold 28px -apple-system, sans-serif";
       ctx.fillText(`Mavi Okyanus Sürücü Kursu`, pad + 30, pad + 72);
       ctx.fillStyle = "#cbd5e1"; ctx.font = "14px -apple-system, sans-serif";
-      ctx.fillText(`${uzunTarihTr(t)} • ${subeEtiketi(state.aktifSube || aktifSubeGet())} • Sınav Mesaisi: 07:00 – 16:30`, pad + 30, pad + 98);
+      ctx.fillText(`${uzunTarihTr(t)} • ${subeEtiketi(state.aktifSube || aktifSubeGet())} • Sınav Mesaisi: ${SINAV_MESAI_BASLANGIC} – ${SINAV_MESAI_BITIS}`, pad + 30, pad + 98);
       // Counts
       let y = pad + headH + 22;
       ctx.fillStyle = "#0f2544"; ctx.font = "bold 17px -apple-system, sans-serif";
@@ -4091,14 +4134,67 @@
     function aSinifiA2Sinir(aday) {
       return bilmeyenMi(aday) ? 3 : 2;
     }
-    function disParkurDersUygunMu(aday, dersNo) {
-      if (Number(dersNo) <= 1) return false; // 1. derse otomatik olarak ASLA Dış Parkur (15:00/16:00) yazılmaz (yalnızca manuel serbest)
+    // "" = Dış Parkur yazılamaz, "olur" = yazılabilir, "sart" = yalnızca başka yer kalmadıysa
+    function disParkurDurumu(aday, dersNo) {
+      const n = Number(dersNo);
+      if (n <= 1) return ""; // 1. derse otomatik olarak ASLA Dış Parkur (15:00/16:00) yazılmaz (yalnızca manuel serbest)
       const sinif = (aday?.id && state?.kursKayitlari?.some(k => String(k.aday_id) === String(aday.id))) ? adaySinifKodu(aday.id) : (aday?.sinif || aday?.ehliyet_sinifi || "A2");
       if (sinif === "A") {
-        if (bilmeyenMi(aday)) return dersNo >= 5;
-        return dersNo === 2 || dersNo >= 4; // Bilen A: 1-2 A2 (2. ders dış olabilir), 3. ders A geçiş (dış kapalı), 4+ dış olabilir
+        // Bilmeyen A: 1-3 A2, 4. ders A motora geçiş, 5+ olur; A2'deki son ders (3.) yalnızca yer kalmazsa
+        if (bilmeyenMi(aday)) return n >= 5 ? "olur" : (n === 3 ? "sart" : "");
+        return (n === 2 || n >= 4) ? "olur" : ""; // Bilen A: 3. ders A motora geçiş (kapalı)
       }
-      return bilmeyenMi(aday) ? (dersNo >= 4) : (dersNo >= 2);
+      return (bilmeyenMi(aday) ? n >= 4 : n >= 2) ? "olur" : "";
+    }
+    function disParkurDersUygunMu(aday, dersNo) {
+      return disParkurDurumu(aday, dersNo) !== "";
+    }
+    // "Bilmiyor" kayıtlı ve henüz "Öğrendi" işaretlenmemiş aday
+    function bilmeyenDersiMi(aday) {
+      return Boolean(aday) && bilmeyenMi(aday) && !adayOgrendiMi(aday);
+    }
+    // İki Bilmiyor adayın 1.-2. dersleri asla aynı saatte olmaz ("yasak");
+    // biri 3. dersindeyse ve diğeri ilk 3 dersindeyse yalnızca başka yer kalmadıysa olur ("sart")
+    function bilmeyenCakismaDurumu(aday, benimNo, ayniSaatDersleri) {
+      if (!bilmeyenDersiMi(aday) || benimNo > 3) return "";
+      let sonuc = "";
+      for (const d of ayniSaatDersleri) {
+        const da = adayBul(d.aday_id);
+        if (!bilmeyenDersiMi(da) || String(da.id) === String(aday.id)) continue;
+        const no = adayDersSirasiBul(d);
+        if (no > 3) continue;
+        if (benimNo <= 2 && no <= 2) return "yasak";
+        sonuc = "sart";
+      }
+      return sonuc;
+    }
+    // Programlarda adın yanında gösterilen notlar
+    function bilmeyenDersNo(d) {
+      const a = adayBul(d.aday_id);
+      if (!bilmeyenDersiMi(a)) return 0;
+      const no = adayDersSirasiBul(d);
+      return no >= 1 && no <= 3 ? no : 0;
+    }
+    function bilmeyenNotu(d) {
+      const no = bilmeyenDersNo(d);
+      return no ? `Bilmeyen ${no}. ders` : "";
+    }
+    function disParkurNotu(d) {
+      return isDisParkurSaat(d.baslangic_saati) && adaySubeKodu(adayBul(d.aday_id)) !== "AVCILAR" ? "Dış Parkur" : "";
+    }
+    function dersNotEtiketleriHtml(d) {
+      return [[bilmeyenNotu(d), "tag-warn"], [disParkurNotu(d), "tag-blue"]]
+        .filter(([t]) => t)
+        .map(([t, c]) => ` <span class="tag ${c}" style="font-size:10px;padding:1px 6px;white-space:nowrap;">${t}</span>`)
+        .join("");
+    }
+    // Ders sırasında "öğrendi" işaretleme (ilk 3 derste görünür; yanlışlıkla basılırsa geri alınabilir)
+    function ogrendiDugmesiHtml(d) {
+      const a = adayBul(d.aday_id);
+      if (!a || !bilmeyenMi(a)) return "";
+      const no = adayDersSirasiBul(d);
+      if (no < 1 || no > 3) return "";
+      return `<button type="button" class="btn btn-sm ${adayOgrendiMi(a) ? "" : "btn-amber"}" style="margin-top:6px;" onclick="event.stopPropagation(); adayOgrendiToggle('${a.id}')">${adayOgrendiMi(a) ? "↩ Tekrar Bilmiyor" : "✓ Öğrendi"}</button>`;
     }
     function isDisParkurSaat(saat) {
       const s = String(saat || "").slice(0, 5);
@@ -4173,12 +4269,8 @@
       });
       if (!sinifUygun.length) return null;
 
-      // Sabit motor varsa öncelikli olarak onu seç; sadece esnekTercih=true (A sınıfı ilk 3 A2 dersi) ise doluysa diğer müsait en az kullanılmış motoru seç
-      if (tercihMotorId) {
-        const pref = sinifUygun.find(m => String(m.id).trim() === String(tercihMotorId).trim());
-        if (pref) return pref;
-        if (!esnekTercih) return null;
-      }
+      // Sabit motor verildiyse YALNIZCA o seçilir; doluysa başka motora geçilmez
+      if (tercihMotorId) return sinifUygun.find(m => String(m.id).trim() === String(tercihMotorId).trim()) || null;
       // If no fixed bike assigned yet, pick the least-used motorcycle
       const sirali = [...sinifUygun].sort((a, b) => motorKullanimSayisi(a.id, taslak) - motorKullanimSayisi(b.id, taslak));
       return sirali[0];
@@ -4223,520 +4315,350 @@
       });
     }
 
-    // Smart Auto-Planning Engine v2 (Scoring-Based Global Day-Packing & Exam Alignment)
-    function akilliDersPlanUret(adayId, sinavTarihi = "", opts = {}) {
-      const adayChk = adayBul(adayId);
-      const sinifChk = adayChk ? adaySinifKodu(adayId) : "A2";
-      const mevcutAktifChk = state.dersler.filter(d => String(d.aday_id).trim() === String(adayId).trim() && d.durum !== "İPTAL EDİLDİ");
-      const mevcutSabitA2 = mevcutAktifChk.find(d => d.asama === "A2" && d.motosiklet_id)?.motosiklet_id || null;
-      if (sinifChk === "A" && !mevcutSabitA2) {
-        const a2Motorlar = state.motosikletler.filter(m => m.durum !== "Bakimda" && m.durum !== "Pasif" && motorSinifi(m) === "A2");
-        if (a2Motorlar.length > 1) {
-          let enIyiRes = null;
-          let enIyiSkor = -Infinity;
-          for (const a2m of a2Motorlar) {
-            const res = akilliDersPlanUretIc(adayId, sinavTarihi, a2m.id, opts);
-            const skor = (res.plan.length * 100000) + (res._toplamSkor || 0) - (res._yeniGunSayisi || 0) * 50000 - motorKullanimSayisi(a2m.id) * 10;
-            if (!enIyiRes || skor > enIyiSkor) {
-              enIyiSkor = skor;
-              enIyiRes = res;
-            }
-          }
-          if (enIyiRes) return enIyiRes;
-        }
-      }
-      return akilliDersPlanUretIc(adayId, sinavTarihi, mevcutSabitA2, opts);
+    // === OTOMATİK DERS ATAMA ===
+    // Öncelik sırası: 1) açılmış günler: önce 1 kişilik saati 2 kişiye tamamla, sonra açık günde yeni saat,
+    //    sonra Dış Parkur'da 3-4. kişi  2) yalnızca yer kalmazsa: sınav haftasında 3. kişi ve 3. ders esnekliği
+    // 3) en son yeni gün. Aynı saatte aynı motosiklet hiçbir durumda iki adaya yazılmaz.
+    const OTO_KISI_NORMAL = 2, OTO_KISI_SINAV_HAFTASI = 3, OTO_KISI_DIS_PARKUR = 4, OTO_DIS_PARKUR_HAKKI = 2;
+    // Maliyet basamakları: büyük olan basamak, küçüklerin toplamından her zaman ağır basar
+    const OTO_M = {
+      yerlesemedi: 1e11,   // ders hiç yazılamadı
+      gunDisi: 1e9,        // adayın seçmediği gün
+      ciftDers: 1e8,       // aynı gün 2. ders
+      sonDersUzak: 1.5e7,  // son ders sınav haftasının dışında
+      yeniGun: 1e7,        // yeni gün açmak
+      tatil: 1e6,          // yeni gün resmî tatile denk geliyor
+      sart: 1e6,           // yalnızca yer kalmazsa uygulanan esneklik
+      sinavUcuncu: 50000,  // sınav haftasında 3. kişi
+      disEk: 20000,        // Dış Parkur 3.-4. kişi
+      disBos: 14000,       // boş Dış Parkur saati açmak
+      normalBos: 10000,    // açık günde yeni saat
+      arkadas: 8000,       // "Birlikte Planla" arkadaşıyla aynı saat (ödül)
+      araya: 3000          // adayın mevcut dersinden öncesine yazmak
+    };
+
+    function otoAralikMaliyeti(once, sonra) {
+      const f = gunFarki(once, sonra);
+      if (f === 3) return 0;
+      if (f === 2 || f === 4) return 20;
+      if (f === 5) return 200;
+      if (f <= 1) return 600;
+      return 600 + (f - 6) * 300;
     }
-    function akilliDersPlanUretIc(adayId, sinavTarihi = "", zorunluIlkA2MotorId = null, opts = {}) {
-      const tasimModu = (opts && opts.tasimModu) || "sor"; // "sor" | "ek_gun" | "ucuncu_kisi"
+
+    // Sınavdan önceki son 3 iş günü (cumartesi sınavında: Cuma, Perşembe, Çarşamba)
+    function otoSinavHaftasi(sinavTarihi) {
+      const out = [];
+      if (!sinavTarihi) return out;
+      let dt = sinavTarihi;
+      for (let i = 0; i < 14 && out.length < 3; i++) {
+        dt = gunEkle(dt, -1);
+        if (haftaSonuMu(dt)) continue;
+        if (!state.ayarlar.tatil_modu && resmiTatilBul(dt)) continue;
+        out.push(dt);
+      }
+      return out;
+    }
+
+    function akilliDersPlanUret(adayId, sinavTarihi = "") {
+      const bos = (uyari) => ({ plan: [], uyarilar: [uyari], bilgi: [], eksikDersNolar: [], hedefKalan: 0 });
       const aday = adayBul(adayId);
-      if (!aday) return { plan: [], uyarilar: ["Aday bulunamadı."] };
+      if (!aday) return bos("Aday bulunamadı.");
+      const engel = adayPlanlamaEngeliBul(adayId);
+      if (engel.length) return bos(`Eksik bilgi (${engel.join(", ")}) nedeniyle ders ataması yapılamaz. Önce adayın profilinden eksikleri tamamlayın.`);
+
       const kurs = adayKursBul(adayId);
       const sinif = adaySinifKodu(adayId);
-      const engel = adayPlanlamaEngeliBul(adayId);
-      if (engel.length) {
-        return { plan: [], uyarilar: [`Eksik bilgi (${engel.join(", ")}) nedeniyle ders ataması yapılamaz. Önce adayın profilinden eksikleri tamamlayın.`] };
-      }
-      const sabitMotor = adaySabitMotorBul(adayId);
-      const kayitTarihi = adayKayitTarihi(aday);
+      const sube = adaySubeKodu(aday);
+      const kayit = adayKayitTarihi(aday);
+      const simdi = istanbulNow();
       const bugun = bugunISO();
-      const erkenBaslangic = gunEkle(kayitTarihi, 3);
-      const minBaslangic = erkenBaslangic > bugun ? erkenBaslangic : bugun;
-
-      const mevcutAktif = state.dersler.filter(d => String(d.aday_id).trim() === String(adayId).trim() && d.durum !== "İPTAL EDİLDİ");
       const hedefToplam = adayToplamHedef(adayId);
-      const kalanAdet = Math.max(0, hedefToplam - mevcutAktif.length);
-      if (kalanAdet <= 0) return { plan: [], uyarilar: ["Adayın tüm 7 dersi zaten planlanmış."] };
+      const mevcut = state.dersler.filter(d => String(d.aday_id).trim() === String(adayId).trim() && d.durum !== "İPTAL EDİLDİ").sort(dersSaatKarsilastir);
+      const kalan = Math.max(0, hedefToplam - mevcut.length);
+      if (!kalan) return bos(`Adayın tüm ${hedefToplam} dersi zaten planlanmış.`);
 
-      const uyarilar = [];
-      const adayMeta = mevcutEhliyetBilgisi(aday.notlar);
-      const uygunGunSet = new Set(adayMeta.gunler.filter(g => g !== "Cumartesi" && g !== "Pazar"));
-      const uygunSaatSet = new Set(adayMeta.saatler || []);
-      const sRefAday = adaySinavTarihi(aday);
-      const sinavRef = sinavTarihi || sRefAday || "";
+      const meta = mevcutEhliyetBilgisi(aday.notlar);
+      const uygunGunSet = new Set((meta.gunler || []).filter(g => g !== "Cumartesi" && g !== "Pazar"));
+      const uygunSaatSet = new Set(meta.saatler || []);
+      const sinavRef = sinavTarihi || adaySinavTarihi(aday) || "";
+      if (sinavRef && sinavRef <= bugun) return bos("Sınav tarihi bugün veya geçmişte. Önce yeni sınav tarihini seçin.");
+      const sinavHaftasi = otoSinavHaftasi(sinavRef);
+      const sonIsGunu = sinavHaftasi[0] || "";
+      const partnerId = adayGrupPartnerId(aday);
+      const a2Sinir = aSinifiA2Sinir(aday);
+      const sinifNo = (no) => (sinif === "A" && no <= a2Sinir) ? "A2" : sinif;
 
-      let sonIsGunu = "";
-      if (sinavRef) {
-        let dt = gunEkle(sinavRef, -1);
-        while (haftaSonuMu(dt)) dt = gunEkle(dt, -1);
-        sonIsGunu = dt;
-      }
-
-      // Only count active candidates' non-cancelled lessons inside the SAME branch (inter-branch buffer handled by subeYolCakismasiVarMi)
-      const adaySubeK = adaySubeKodu(aday);
+      // Aynı şubedeki aktif adayların dersleri: hangi gün ve saatlerin açık olduğunu bunlar belirler
       const tumAktif = state.dersler.filter(d => {
         if (d.durum === "İPTAL EDİLDİ") return false;
         const da = adayBul(d.aday_id);
-        if (da && adaySubeKodu(da) !== adaySubeK) return false;
+        if (da && adaySubeKodu(da) !== sube) return false;
         return !da || adayDurumTuru(da) === "aktif" || d.durum === "GELDİ";
       });
-      const adayMevcutGunler = new Set();
+      const saatMap = new Map(), acikGunler = new Set();
+      tumAktif.forEach(d => {
+        const k = `${d.ders_tarihi}|${String(d.baslangic_saati).slice(0, 5)}`;
+        if (!saatMap.has(k)) saatMap.set(k, []);
+        saatMap.get(k).push(d);
+        acikGunler.add(d.ders_tarihi);
+      });
 
-      // Build candidate workday pool:
-      // First from minBaslangic..before exam, then controlled compression (kayitTarihi..minBaslangic) if needed
-      const adayGunHavuzu = [];
-      const havuzSet = new Set();
-      for (let off = 0; off < 60; off++) {
-        const g = gunEkle(minBaslangic, off);
-        if (haftaSonuMu(g) || adayMevcutGunler.has(g) || havuzSet.has(g)) continue;
-        if (sinavRef && g >= sinavRef) break;
-        if (!uygunGunSet.size || uygunGunSet.has(gunAdi(g))) {
-          adayGunHavuzu.push(g);
-          havuzSet.add(g);
-        }
-      }
-      if (sonIsGunu && sonIsGunu >= bugun && !adayMevcutGunler.has(sonIsGunu) && !havuzSet.has(sonIsGunu)) {
-        if (!uygunGunSet.size || uygunGunSet.has(gunAdi(sonIsGunu))) {
-          adayGunHavuzu.push(sonIsGunu);
-          havuzSet.add(sonIsGunu);
-        }
-      }
-      // Kayıt günü (off=0) ve ertesi günü (off=1) ASLA otomatik planlamaya alınmaz; en erken kayıt+2 gün (off=2, örn. Pzt -> Çar)
-      {
-        const g2 = gunEkle(kayitTarihi, 2);
-        if (g2 >= bugun && !haftaSonuMu(g2) && !adayMevcutGunler.has(g2) && !havuzSet.has(g2) && (!sinavRef || g2 < sinavRef)) {
-          if (!uygunGunSet.size || uygunGunSet.has(gunAdi(g2))) {
-            adayGunHavuzu.push(g2);
-            havuzSet.add(g2);
-          }
-        }
+      // Kayıt gününe asla ders yazılmaz; sınav günü ve sonrası kapalı; hafta sonu otomatik yazılmaz
+      let ilkGun = gunEkle(kayit, 1);
+      if (ilkGun < bugun) ilkGun = bugun;
+      const gunler = [];
+      for (let off = 0; off < 120; off++) {
+        const g = gunEkle(ilkGun, off);
+        if (sinavRef ? g >= sinavRef : off >= 60) break;
+        if (!haftaSonuMu(g)) gunler.push(g);
       }
 
-      let perCount = 0, cumCount = 0;
-      const taslak = [];
-      const normalSaatler = adayOtoSaatleri(aday);
-      const baslangicAktifGunSet = new Set(tumAktif.map(d => d.ders_tarihi));
-
-      // Tam iş günü havuzu (adayın gün kısıtı olmadan en kötü ihtimal yedeği için)
-      const tumIsGunleriHavuzu = [];
-      for (let off = 2; off < 60; off++) {
-        const g = gunEkle(kayitTarihi, off);
-        if (g < bugun || haftaSonuMu(g) || adayMevcutGunler.has(g)) continue;
-        if (sinavRef && g >= sinavRef) break;
-        tumIsGunleriHavuzu.push(g);
-      }
-      // İlk ders sırası: +3 -> +4 -> +2 -> +1 (kayıt+1 yalnızca son çare olarak ayrı tutulur; açık +3/+4/+2 varsa asla öne geçmez)
-      const g1Acik = gunEkle(kayitTarihi, 1);
-      const g1YedekUygun = g1Acik >= bugun && !haftaSonuMu(g1Acik) && !adayMevcutGunler.has(g1Acik) && (!sinavRef || g1Acik < sinavRef);
-      if (g1YedekUygun && !tumIsGunleriHavuzu.includes(g1Acik)) {
-        tumIsGunleriHavuzu.push(g1Acik);
-      }
-
-      // Havuzu kronolojik sırala (aksi halde sıkıştırılmış erken günler dizinin sonunda kalıp geriye seçimde yanlışlıkla seçilir)
-      const siraliHavuz = [...adayGunHavuzu].sort();
-      // Sınav tarihinden geriye doğru (-3, -3...) ideal hedef tarih listesi üret (boş gün açarken 8 günlük kopukluk olmasın)
-      const geriHedefTarihler = [];
-      if (sonIsGunu && siraliHavuz.length) {
-        const adayUygun = siraliHavuz.filter(g => g <= sonIsGunu);
-        const n = adayUygun.length;
-        if (kalanAdet <= 1 && n >= 1) {
-          geriHedefTarihler.push(adayUygun[n - 1]);
-        } else if (n >= kalanAdet) {
-          for (let k = 0; k < kalanAdet; k++) {
-            const idx = Math.round(k * (n - 1) / (kalanAdet - 1));
-            const g = adayUygun[idx];
-            if (g && !geriHedefTarihler.includes(g)) geriHedefTarihler.push(g);
-          }
-          // Eğer yuvarlama çakışması olduysa eksik kalanları sonlara doğru doldur
-          for (let j = n - 1; j >= 0 && geriHedefTarihler.length < kalanAdet; j--) {
-            if (!geriHedefTarihler.includes(adayUygun[j])) geriHedefTarihler.push(adayUygun[j]);
-          }
-          geriHedefTarihler.sort();
-        } else {
-          geriHedefTarihler.push(...adayUygun);
+      const mevcutTarihler = mevcut.map(d => d.ders_tarihi);
+      const sonMevcut = mevcutTarihler.length ? mevcutTarihler[mevcutTarihler.length - 1] : "";
+      const mevcutDis = sube === "AVCILAR" ? 0 : mevcut.filter(d => isDisParkurSaat(d.baslangic_saati)).length;
+      const simdiDk = simdi.totalMin;
+      const saatDk = (s) => parseInt(s, 10) * 60 + (parseInt(String(s).split(":")[1], 10) || 0);
+      const saatOnbellek = new Map();
+      const gunSaatleri = (gun) => {
+        if (!saatOnbellek.has(gun)) {
+          saatOnbellek.set(gun, [...new Set([...adayOtoSaatleri(aday, gun), ...(sube === "AVCILAR" ? [] : DIS_PARKUR_SAATLER)])]
+            .filter(s => (!uygunSaatSet.size || uygunSaatSet.has(s)) && (gun !== bugun || saatDk(s) > simdiDk))
+            .sort());
         }
-      }
+        return saatOnbellek.get(gun);
+      };
 
-      const sinavOncesiCuma = (sonIsGunu && isoHaftaGunuIdx(sonIsGunu) === 5) ? sonIsGunu : "";
-      const sinavOncesiPersembe = sinavOncesiCuma ? gunEkle(sinavOncesiCuma, -1) : "";
-      let tasimGerekli = false;
-      const acikGunVarMi = () => tumIsGunleriHavuzu.some(g => tumAktif.some(d => d.ders_tarihi === g));
+      const calisanMotor = (m) => m.durum !== "Bakimda" && m.durum !== "Pasif";
+      const subeliMotorVar = state.motosikletler.some(m => motorSubeKodu(m) === sube);
+      const sinifMotorlari = (s) => state.motosikletler
+        .filter(m => calisanMotor(m) && motorSinifi(m) === normalizeAsama(s) && motorSubeGosterilirMi(m, subeliMotorVar ? sube : ""))
+        .sort((a, b) => motorKullanimSayisi(a.id) - motorKullanimSayisi(b.id));
 
-      function enIyiSlotSec(saatListesi, buDersSinif, ilkA2MotorId, dersNo, isLastLesson, minGunSiniri = "", kalanSonraki = 0, havuz = adayGunHavuzu, hedefGun = "", sadeceTekKisiEslestir = false) {
-        const candDays = [...mevcutAktif.map(d => d.ders_tarihi), ...taslak.map(t => t.ders_tarihi)];
-        const adaydaCumaVar = sinavOncesiCuma && candDays.includes(sinavOncesiCuma);
-        const adaydaPersembeVar = sinavOncesiPersembe && candDays.includes(sinavOncesiPersembe);
-        function tarama(sadeceAktifGunler, gunRezervKontrol = true, maksSaatKapasite = 2, maksAdayGunDers = 1) {
-          let best = null;
-          const _gunSayMap = {};
-          [...mevcutAktif, ...taslak].forEach(d => { _gunSayMap[d.ders_tarihi] = (_gunSayMap[d.ders_tarihi] || 0) + 1; });
-          const ciftGunSayisi = Object.values(_gunSayMap).filter(c => c >= 2).length;
-          for (const gun of havuz) {
-            if (minGunSiniri && gun <= minGunSiniri) continue;
-            if (aralikSiki && !aralikUygun(gun, kalanSonraki)) continue;
-            const adayBuGunSay = _gunSayMap[gun] || 0;
-            if (adayBuGunSay >= Math.min(2, maksAdayGunDers)) continue;
-            // Madde 11: Otomatik planlamada aday başına en fazla 1 defaya mahsus double ders (aynı gün 2. ders) yazılabilir
-            if (adayBuGunSay >= 1 && ciftGunSayisi >= 1) continue;
-            // Otomatik planlamada aday sınav öncesi Cuma ve Perşembe'nin ikisine birden yazılmaz (yalnızca birine)
-            if (sinavOncesiCuma && sinavOncesiPersembe) {
-              if (gun === sinavOncesiCuma && adaydaPersembeVar) continue;
-              if (gun === sinavOncesiPersembe && adaydaCumaVar) continue;
-              // Son dersten önceki dersler sınav haftası Perşembe/Cuma'yı erken kapatmasın (rezervli fazda)
-              if (gunRezervKontrol && !isLastLesson && (gun === sinavOncesiCuma || gun === sinavOncesiPersembe)) continue;
-            }
-            // Kalan derslerin sığabilmesi için sınavdan önce yeterli iş günü bırak
-            const _a2Lim = aSinifiA2Sinir(aday);
-            if (kalanSonraki > 0 && (gunRezervKontrol || (sinif === "A" && dersNo <= _a2Lim))) {
-              const kontrolHavuzu = tumIsGunleriHavuzu.length ? tumIsGunleriHavuzu : havuz;
-              const sonrakiUygunGun = kontrolHavuzu.filter(hg => hg > gun && !taslak.some(t => t.ders_tarihi === hg)).length;
-              const minGerekli = (sinif === "A" && dersNo <= _a2Lim) ? Math.min(kalanSonraki, Math.max(1, kontrolHavuzu.length - dersNo)) : kalanSonraki;
-              if (sonrakiUygunGun < minGerekli) continue;
-            }
-            const allOnDay = [...tumAktif, ...taslak].filter(d => d.ders_tarihi === gun);
-            const dayOcc = allOnDay.length;
-            if (sadeceAktifGunler && dayOcc === 0) continue; // Önce sadece aktif günleri doldur
-            if (!sadeceAktifGunler && dayOcc > 0) continue; // Boş gün açma sadece aktif günlerde yer yoksa
-            const minGap = candDays.length ? Math.min(...candDays.map(pg => Math.abs(gunFarki(pg, gun)))) : 3;
+      // Motosiklet sabittir. Yalnızca A sınıfında A2 motoru henüz belli değilse her biri denenir ve
+      // seçilen TEK motor bütün A2 derslerine yazılır.
+      const ilkSinif = sinifNo(mevcut.length + 1);
+      const ilkSabit = adayDersMotoru(adayId, ilkSinif);
+      const tercihler = ilkSabit ? [ilkSabit.id] : sinifMotorlari(ilkSinif).map(m => m.id);
+      if (!tercihler.length) tercihler.push("yok");
+      const sonrakiSinifMotoru = (sinif === "A") ? (adayDersMotoru(adayId, "A")?.id || "yok") : null;
 
-            const gunMaksOto = (sinavOncesiCuma && gun === sinavOncesiCuma)
-              ? MAKS_OTO_SAAT_ADAY
-              : Math.min(maksSaatKapasite, MAKS_OTO_SAAT_ADAY);
-            for (const saat of saatListesi) {
-              if (uygunSaatSet.size && !uygunSaatSet.has(saat)) continue;
-              const ayniSaat = allOnDay.filter(d => String(d.baslangic_saati).slice(0, 5) === saat);
-              if (ayniSaat.some(d => String(d.aday_id) === String(adayId))) continue;
-              if (haftaSonuSubeEngeliVarMi(gun, adaySubeKodu(aday), false)) continue;
-              if (subeYolCakismasiVarMi(gun, saat, adaySubeKodu(aday))) continue;
-              const _sonUcDersMi = dersNo >= Math.max(1, hedefToplam - 2);
-              const _saatteIlk2Var = ayniSaat.some(d => adayDersSirasiBul(d, taslak) <= 2);
-              let maxCap = gunMaksOto;
-              if (_sonUcDersMi && !_saatteIlk2Var && ayniSaat.length >= 1) {
-                if (isDisParkurSaat(saat) && disParkurDersUygunMu(aday, dersNo)) maxCap = 4;
-                else if (!isDisParkurSaat(saat)) maxCap = Math.max(maxCap, 3);
-              }
-              if (ayniSaat.length >= maxCap) continue;
-              if (sadeceTekKisiEslestir && ayniSaat.length !== 1) continue;
-              if (sadeceTekKisiEslestir && hedefGun && Math.abs(gunFarki(gun, hedefGun)) >= 5) continue;
-
-              if (!disParkurDersUygunMu(aday, dersNo) && isDisParkurSaat(saat)) continue;
-              if (isDisParkurSaat(saat)) {
-                const kronoNo = [...mevcutAktif, ...taslak].filter(d => d.ders_tarihi < gun || (d.ders_tarihi === gun && String(d.baslangic_saati).slice(0, 5) < saat)).length + 1;
-                if (!disParkurDersUygunMu(aday, kronoNo)) continue;
-              }
-
-              let bilmeyenCeza = 0;
-              if (bilmeyenIlk2CakismaVarMi(aday, gun, saat, taslak)) continue; // İlk 2 derste bilmeyen adaylar ASLA çakışmaz
-              if (dersNo <= 2 && bilmeyenMi(aday) && !adayOgrendiMi(aday)) {
-                const mevcutDigerBilmeyen = ayniSaat.filter(d => { const da = adayBul(d.aday_id); return da && bilmeyenMi(da) && !adayOgrendiMi(da); }).length;
-                if (mevcutDigerBilmeyen >= 1) bilmeyenCeza = -300;
-                else if (ayniSaat.length === 1) bilmeyenCeza = 1800; // Akıllı Eşleştirme: tek Biliyor/Öğrendi adaylı saate öncelik
-              }
-              const _partnerId = adayGrupPartnerId(aday);
-              if (_partnerId && ayniSaat.some(d => String(d.aday_id) === String(_partnerId))) {
-                bilmeyenCeza += 9500; // Birlikte Planla: arkadaşıyla aynı saat önceliği
-              }
-
-              const motor = uygunMotorSec(buDersSinif, gun, saat, ilkA2MotorId, taslak, !sabitMotor || sinif === "A", null, adaySubeKodu(aday));
-              if (!motor) continue;
-
-              let score = 0;
-              if (sinavOncesiCuma && gun === sinavOncesiCuma) {
-                // Sınavdan önceki Cuma günü her saati 3 kişiye kadar doldur (2->3 > 1->2 > boş saat)
-                if (ayniSaat.length === 2) score += 6500;
-                else if (ayniSaat.length === 1) score += 6000;
-              } else {
-                // Diğer tüm günlerde önce 2 kişiye tamamla (1->2), sonra sonraki boş saati aç (0->1); yer kalmazsa 3'e çık
-                if (ayniSaat.length === 1 && maxCap >= 2) score += 6000;
-                else if (ayniSaat.length === 2 && maxCap >= 3) score += 3000;
-              }
-              if (isDisParkurSaat(saat) && ayniSaat.length === 0 && dayOcc > 0) {
-                // Açık günde 16:00 doluysa 15:00'i öne al
-                score += 400;
-              }
-              if (hedefGun) {
-                const _hedefFark = Math.abs(gunFarki(gun, hedefGun));
-                if (_hedefFark >= 5) score -= 15000;
-                else if (_hedefFark >= 3) score -= 4000;
-              }
-              score += bilmeyenCeza;
-              // Double ders (aynı güne 2. ders) SADECE peş peşe saatte (ör. 15:00+16:00) atanabilir; ayrık saat KESİNLİKLE yasak!
-              if (adayBuGunSay >= 1) {
-                const ayniGunSaatler = [...mevcutAktif, ...taslak]
-                  .filter(d => d.ders_tarihi === gun)
-                  .map(d => parseInt(String(d.baslangic_saati || "17:00").split(":")[0], 10));
-                const hNow = parseInt(saat.split(":")[0], 10);
-                const minSaatFark = Math.min(...ayniGunSaatler.map(hOld => Math.abs(hNow - hOld)));
-                if (minSaatFark !== 1) continue;
-                score += 7500;
-              }
-              // ~3 gün aralık dengesi (5+ günlük büyük boşlukları cezalandır)
-              if (minGap === 3) score += 1400;
-              else if (minGap === 2 || minGap === 4) score += 1000;
-              else if (minGap === 5) score += 200;
-              else if (minGap >= 6) score -= (minGap - 4) * 550;
-              else if (minGap === 1) score -= 1800;
-              // Sınavdan geriye -3/-3 hedef gün hizalaması (özellikle boş gün açarken)
-              if (hedefGun) {
-                score -= Math.abs(gunFarki(gun, hedefGun)) * (sadeceAktifGunler ? 2200 : 420);
-              }
-              // İlk ders kesin önceliği: kayıt tarihinden sonra 3. gün -> 4. gün -> 2. gün -> 1. gün (son çare)
-              if (dersNo === 1 && kayitTarihi) {
-                const offK = gunFarki(kayitTarihi, gun);
-                if (offK === 3) score += 5000;
-                else if (offK === 4) score += 3800;
-                else if (offK === 2) score += 2600;
-                else if (offK === 1) score -= 5000;
-                else score -= Math.max(0, offK - 4) * 900;
-              }
-              // Son ders kesin önceliği: sınav öncesi Cuma -> doluysa Perşembe -> doluysa Çarşamba
-              const perSinavOncesi = (sonIsGunu && isoHaftaGunuIdx(sonIsGunu) === 5) ? gunEkle(sonIsGunu, -1) : "";
-              const carSinavOncesi = (sonIsGunu && isoHaftaGunuIdx(sonIsGunu) === 5) ? gunEkle(sonIsGunu, -2) : "";
-              if (isLastLesson && sonIsGunu) {
-                if (gun === sonIsGunu) score += 5000;
-                else if (perSinavOncesi && gun === perSinavOncesi) score += 3800;
-                else if (carSinavOncesi && gun === carSinavOncesi) score += 2600;
-              }
-              // Perşembe / Cuma dengesi
-              const wd = isoHaftaGunuIdx(gun);
-              if (wd === 4 && perCount <= cumCount) score += 250;
-              else if (wd === 5 && cumCount <= perCount) score += 250;
-              else if (wd === 4 || wd === 5) score += 100;
-              // Aktif günlerde erken uygun günleri öne al
-              if (sadeceAktifGunler) score -= Math.max(0, gunFarki(minBaslangic, gun)) * 85;
-
-              if (!best || score > best.score) best = { gun, saat, motor, score, dayOcc };
-            }
-          }
-          return best;
+      // Bir gün + saat + ders numarası için: yazılabilir mi, maliyeti ne?
+      function degerlendir(gun, saat, no, tercihMotor) {
+        if (haftaSonuSubeEngeliVarMi(gun, sube, false)) return null;
+        if (subeYolCakismasiVarMi(gun, saat, sube)) return null;
+        const ayni = saatMap.get(`${gun}|${saat}`) || [];
+        if (mevcut.some(d => d.ders_tarihi === gun && String(d.baslangic_saati).slice(0, 5) === saat)) return null;
+        const n = ayni.length;
+        const dis = sube !== "AVCILAR" && isDisParkurSaat(saat);
+        const esneklik = [];
+        let m = 0;
+        if (dis) {
+          const durum = disParkurDurumu(aday, no);
+          if (!durum || n >= OTO_KISI_DIS_PARKUR) return null;
+          if (n === 0) m = OTO_M.disBos;
+          else if (n >= OTO_KISI_NORMAL) m = OTO_M.disEk + n * 10;
+          if (durum === "sart") { m += OTO_M.sart; esneklik.push("disA3"); }
+        } else if (n === 0) {
+          m = OTO_M.normalBos;
+        } else if (n >= OTO_KISI_NORMAL) {
+          // 3. kişi yalnızca sınavdan önceki Çarşamba–Cuma günlerinde (açık yer varken yeni gün açılmasın diye ders no sınırı yok)
+          if (n >= OTO_KISI_SINAV_HAFTASI || !sinavHaftasi.includes(gun)) return null;
+          m = OTO_M.sinavUcuncu; esneklik.push("ucuncu");
         }
-        const acikVar = acikGunVarMi();
-        const kalanUygunIsGunSay = tumIsGunleriHavuzu.filter(g => !minGunSiniri || g > minGunSiniri).length;
-        const acilSikisik = kalanUygunIsGunSay > 0 && kalanUygunIsGunSay < kalanAdet;
-        let secilen = null;
-        if (tasimModu === "ucuncu_kisi") {
-          // Kullanıcı 3. kişiyi onayladıysa: önce 2'li açık günler, sonra 3'lü açık günler, sonra yeni günler
-          secilen = tarama(true, true, 2, 1)
-            || tarama(true, false, 2, 1)
-            || tarama(true, true, MAKS_OTO_SAAT_ADAY, 1)
-            || tarama(true, false, MAKS_OTO_SAAT_ADAY, 1)
-            || tarama(false, true, 2, 1)
-            || tarama(false, false, 2, 1)
-            || tarama(false, true, MAKS_OTO_SAAT_ADAY, 1)
-            || tarama(false, false, MAKS_OTO_SAAT_ADAY, 1);
-          if (!secilen && acilSikisik) {
-            secilen = tarama(true, false, MAKS_OTO_SAAT_ADAY, 2) || tarama(false, false, MAKS_OTO_SAAT_ADAY, 2);
-          }
-          return secilen;
-        }
-        // Varsayılan ("ek_gun" / "sor"): Önce açık günleri 2'şer kişi doldur, dolunca boş günleri 2'şer kişi otomatik aç (hiç sormadan!).
-        // Yalnızca tüm günler 2'şer kişiyle tamamen dolup hiç boş gün kalmadığında 3. kişi için kullanıcıya sor.
-        secilen = tarama(true, true, 2, 1)
-          || tarama(true, false, 2, 1)
-          || tarama(false, true, 2, 1)
-          || tarama(false, false, 2, 1);
-        if (!secilen && acilSikisik) {
-          secilen = tarama(true, false, 2, 2) || tarama(false, false, 2, 2);
-        }
-        return secilen;
+        const bilmeyen = bilmeyenCakismaDurumu(aday, no, ayni);
+        if (bilmeyen === "yasak") return null;
+        if (bilmeyen === "sart") { m += OTO_M.sart; esneklik.push("bilmeyen3"); }
+        if (partnerId && ayni.some(d => String(d.aday_id) === String(partnerId))) m -= OTO_M.arkadas;
+        const dersSinif = sinifNo(no);
+        const tercih = dersSinif === ilkSinif ? tercihMotor : sonrakiSinifMotoru;
+        // Yalnızca adayın kendi motosikleti; o saatte doluysa bu saat aday için kapalıdır
+        const motor = uygunMotorSec(dersSinif, gun, saat, tercih, [], false, null, sube);
+        if (!motor) return null;
+        m += parseInt(saat, 10); // eşitlikte erken saat
+        return { gun, saat, motor, sinif: dersSinif, maliyet: m, dis, kisi: n, esneklik };
       }
 
-      // Ders aralığı kuralı: sınavdan geriye 2-4 gün arayla; son ders sınavdan önceki Perşembe/Cuma.
-      // Sırayla denenir: 2-4 gün, 2-5 gün (hafta sonu), 1-5 gün; hiçbiri olmazsa eski esnek arama.
-      // Her kademe: [bu aralığın en azı, en çoğu, kalan derslerin en az aralığı]
-      const ARALIK_KADEMELERI = [[2, 4, 2], [2, 5, 2], [2, 5, 1], [1, 5, 1], null];
-      let aralikSiki = null;
-      // gun'dan sonra kalan dersler, enAz-enCok gün arayla hafta içine dizilip Perşembe/Cuma'da bitebiliyor mu?
-      const _bitirMemo = new Map();
-      function bitirilebilirMi(gun, kalan, enAz, enCok) {
-        const anahtar = `${gun}|${kalan}|${enAz}|${enCok}`;
-        if (_bitirMemo.has(anahtar)) return _bitirMemo.get(anahtar);
-        let olur = false;
-        for (let f = enAz; f <= enCok && !olur; f++) {
-          const g = gunEkle(gun, f);
-          if (g > sonIsGunu) break;
-          if (haftaSonuMu(g)) continue;
-          if (kalan === 1) olur = gunFarki(g, sonIsGunu) <= 1;
-          else if (!sinavOncesiPersembe || g < sinavOncesiPersembe) olur = bitirilebilirMi(g, kalan - 1, enAz, enCok);
+      const gunMaliyeti = (gun) => {
+        let m = 0;
+        if (!acikGunler.has(gun)) m += OTO_M.yeniGun + (resmiTatilBul(gun) ? OTO_M.tatil : 0);
+        if (sonMevcut && gun < sonMevcut) m += OTO_M.araya;
+        if (sonIsGunu) m += Math.abs(gunFarki(gun, sonIsGunu)) * 0.1; // eşitlikte sınava yakın gün
+        return m;
+      };
+      const dersEkMaliyeti = (gun, no) => {
+        let m = 0;
+        if (uygunGunSet.size && !uygunGunSet.has(gunAdi(gun))) m += OTO_M.gunDisi;
+        if (no === 1) {
+          const off = gunFarki(kayit, gun);
+          m += off === 3 ? 0 : off === 4 ? 20 : off === 2 ? 40 : off <= 1 ? 400 : Math.min(300, (off - 4) * 10);
         }
-        _bitirMemo.set(anahtar, olur);
-        return olur;
-      }
-      function aralikUygun(gun, kalanSonraki) {
-        const [enAz, enCok, kalanEnAz] = aralikSiki;
-        if (gun === g1Acik) return false; // kayıttan 1 gün sonrası yalnızca son çare
-        // Perşembe/Cuma son derse ayrılır (biri alınınca diğeri kapandığı için)
-        if (kalanSonraki > 0 && sinavOncesiPersembe && gun >= sinavOncesiPersembe) return false;
-        const gunler = [...mevcutAktif, ...taslak].map(d => d.ders_tarihi).filter(Boolean).sort();
-        const onceki = gunler.length ? gunler[gunler.length - 1] : "";
-        if (onceki) {
-          const fark = gunFarki(onceki, gun);
-          if (fark < enAz || fark > enCok) return false;
-        }
-        if (sonIsGunu) {
-          if (kalanSonraki === 0) return gunFarki(gun, sonIsGunu) <= 1;
-          if (!bitirilebilirMi(gun, kalanSonraki, kalanEnAz, enCok)) return false;
-        }
-        return true;
-      }
+        return m;
+      };
+      const sonDersMaliyeti = (tarih) => {
+        if (!sinavHaftasi.length) return 0;
+        const i = sinavHaftasi.indexOf(tarih);
+        return i === 0 ? 0 : i === 1 ? 100 : i === 2 ? 300 : OTO_M.sonDersUzak;
+      };
 
-      const eksikDersNolar = [];
-      const hedeflenenDersNolar = Array.from({ length: kalanAdet }, (_, i) => mevcutAktif.length + i + 1);
-      const a2SinirGenel = aSinifiA2Sinir(aday);
-      for (let idx = 0; idx < hedeflenenDersNolar.length; idx++) {
-        const dersNo = hedeflenenDersNolar[idx];
-        const kalanSonraki = hedeflenenDersNolar.length - 1 - idx;
-        const isLastLesson = (kalanSonraki === 0);
-        const buDersSinif = (sinif === "A" && dersNo <= a2SinirGenel) ? "A2" : sinif;
-        const ilkA2MotorId = (sinif === "A" && dersNo <= a2SinirGenel)
-          ? (zorunluIlkA2MotorId || taslak.find(t => t.asama === "A2")?.motosiklet_id || null)
-          : (sabitMotor?.id || taslak.find(t => normalizeAsama(t.asama) === buDersSinif)?.motosiklet_id || null);
-
-        // Kronolojik sıra kilidi: Hiçbir N. ders, önceki derslerin tarihinden erken güne yazılamaz (15:00/16:00'ın 1. derse kaymasını önler)
-        const oncekiDersGunler = [...mevcutAktif, ...taslak].map(d => d.ders_tarihi).filter(Boolean).sort();
-        const mevcutA2Gunler = [
-          ...mevcutAktif.filter(d => d.asama === "A2").map(d => d.ders_tarihi),
-          ...taslak.filter(t => t.asama === "A2").map(t => t.ders_tarihi)
-        ].sort();
-        const aSinifiMinGun = (sinif === "A" && dersNo > a2SinirGenel && mevcutA2Gunler.length)
-          ? mevcutA2Gunler[mevcutA2Gunler.length - 1]
-          : "";
-        const oncekiMinGun = oncekiDersGunler.length ? oncekiDersGunler[oncekiDersGunler.length - 1] : "";
-        const minGunSiniri = (aSinifiMinGun && oncekiMinGun)
-          ? (aSinifiMinGun > oncekiMinGun ? aSinifiMinGun : oncekiMinGun)
-          : (aSinifiMinGun || oncekiMinGun || "");
-
-        const mevcutDisSay = [...mevcutAktif, ...taslak].filter(d => isDisParkurSaat(d.baslangic_saati) || d.ders_tipi === "Dış Parkur").length;
-        const hedefGun = geriHedefTarihler[idx] || "";
-        const disParkurIzinli = adaySubeK !== "AVCILAR" && (mevcutDisSay < 2) && disParkurDersUygunMu(aday, dersNo);
-        const slotAra = (saatler, havuz, tekEs = false) => {
-          let r = enIyiSlotSec(saatler, buDersSinif, ilkA2MotorId, dersNo, isLastLesson, minGunSiniri, kalanSonraki, havuz, hedefGun, tekEs);
-          if (!r && minGunSiniri) {
-            r = enIyiSlotSec(saatler, buDersSinif, ilkA2MotorId, dersNo, isLastLesson, aSinifiMinGun || "", kalanSonraki, havuz, hedefGun, tekEs);
-          }
-          if (!r && !aSinifiMinGun && minGunSiniri) {
-            r = enIyiSlotSec(saatler, buDersSinif, ilkA2MotorId, dersNo, isLastLesson, "", kalanSonraki, havuz, hedefGun, tekEs);
-          }
-          return r;
+      // Dinamik programlama: günleri sırayla gezip tüm yerleşimler içinden en düşük maliyetli ders dizisini bulur
+      function enIyiDizi(tercihMotor) {
+        const onbellek = new Map();
+        const slot = (gun, saat, no) => {
+          const k = `${gun}|${saat}|${no}`;
+          if (!onbellek.has(k)) onbellek.set(k, degerlendir(gun, saat, no, tercihMotor));
+          return onbellek.get(k);
         };
-        let secim = null;
-        let is16Exception = false;
-        for (const kademe of ARALIK_KADEMELERI) {
-        if (secim) break;
-        aralikSiki = kademe;
-        if (disParkurIzinli) {
-          // 1) Önce 1 kişilik Dış Parkur (15:00/16:00) saatini 2 kişiye tamamla
-          secim = slotAra(DIS_PARKUR_SAATLER, adayGunHavuzu, true)
-            || (tumIsGunleriHavuzu.length ? slotAra(DIS_PARKUR_SAATLER, tumIsGunleriHavuzu, true) : null);
-          // 2) Yoksa 1 kişilik normal saati (17:00-20:00) 2 kişiye tamamla (tek kişi dağınıklığını önler!)
-          if (!secim) {
-            secim = slotAra(normalSaatler, adayGunHavuzu, true)
-              || (tumIsGunleriHavuzu.length ? slotAra(normalSaatler, tumIsGunleriHavuzu, true) : null);
-          }
-          // 3) Hiç tek kişilik saat yoksa açık günlerde boş Dış Parkur aç
-          if (!secim) {
-            const disAday = slotAra(DIS_PARKUR_SAATLER, adayGunHavuzu, false);
-            const disTum = (!disAday || disAday.dayOcc === 0) && tumIsGunleriHavuzu.length
-              ? slotAra(DIS_PARKUR_SAATLER, tumIsGunleriHavuzu, false)
-              : null;
-            if (disAday && disAday.dayOcc > 0) secim = disAday;
-            else if (disTum && disTum.dayOcc > 0) secim = disTum;
-            // 4) Açık günlerde normal saat
-            if (!secim) {
-              const normAcik = slotAra(normalSaatler, adayGunHavuzu, false);
-              if (normAcik && normAcik.dayOcc > 0) secim = normAcik;
-              else if (tumIsGunleriHavuzu.length) {
-                const normTum = slotAra(normalSaatler, tumIsGunleriHavuzu, false);
-                if (normTum && normTum.dayOcc > 0) secim = normTum;
+        const N = gunler.length;
+        const gunBilgi = gunler.map(g => ({
+          mevcut: mevcut.filter(d => d.ders_tarihi === g),
+          once: mevcutTarihler.filter(t => t < g).length,
+          maliyet: gunMaliyeti(g),
+          saatler: gunSaatleri(g)
+        }));
+        const gecisOnbellek = new Map();
+        const gecis = (i, j) => {
+          const anahtar = (i + 1) * 1000 + j;
+          if (gecisOnbellek.has(anahtar)) return gecisOnbellek.get(anahtar);
+          const zincir = [];
+          if (i >= 0) zincir.push(gunler[i]);
+          mevcutTarihler.forEach(t => { if ((i < 0 || t > gunler[i]) && t < gunler[j]) zincir.push(t); });
+          zincir.push(gunler[j]);
+          let m = 0;
+          for (let k = 1; k < zincir.length; k++) m += otoAralikMaliyeti(zincir[k - 1], zincir[k]);
+          gecisOnbellek.set(anahtar, m);
+          return m;
+        };
+        const durumlar = Array.from({ length: N + 1 }, () => new Map());
+        const basDis = Math.min(mevcutDis, OTO_DIS_PARKUR_HAKKI); // mevcut Dış Parkur dersleri haktan düşer
+        durumlar[0].set(basDis * 10, { maliyet: 0, p: 0, dis: basDis, cift: 0, onceki: null, secim: [] });
+        const ekle = (j, maliyet, p, dis, cift, onceki, secim) => {
+          const k = p * 100 + dis * 10 + cift;
+          const eski = durumlar[j + 1].get(k);
+          if (!eski || maliyet < eski.maliyet) durumlar[j + 1].set(k, { maliyet, p, dis, cift, onceki, secim });
+        };
+        let enIyi = null;
+        for (let si = 0; si <= N; si++) {
+          const i = si - 1;
+          for (const st of durumlar[si].values()) {
+            let toplam = st.maliyet + (kalan - st.p) * OTO_M.yerlesemedi;
+            if (st.p > 0) {
+              const zincir = [gunler[i], ...mevcutTarihler.filter(t => t > gunler[i])];
+              for (let k = 1; k < zincir.length; k++) toplam += otoAralikMaliyeti(zincir[k - 1], zincir[k]);
+              toplam += sonDersMaliyeti(zincir[zincir.length - 1]);
+            }
+            if (!enIyi || toplam < enIyi.toplam) enIyi = { toplam, st };
+            if (st.p >= kalan) continue;
+            for (let j = i + 1; j < N; j++) {
+              const gun = gunler[j];
+              const { mevcut: gunMevcut, once, maliyet: gunM, saatler } = gunBilgi[j];
+              const temel = st.maliyet + gecis(i, j) + gunM;
+              // Günde tek ders
+              if (!gunMevcut.length) {
+                const no = once + st.p + 1;
+                for (const saat of saatler) {
+                  const s = slot(gun, saat, no);
+                  if (!s || (s.dis && st.dis >= OTO_DIS_PARKUR_HAKKI)) continue;
+                  ekle(j, temel + s.maliyet + dersEkMaliyeti(gun, no), st.p + 1, st.dis + (s.dis ? 1 : 0), st.cift, st, [s]);
+                }
+              }
+              // Aynı gün 2. ders: yalnızca peş peşe saatte, en fazla bir kez, başka yol yoksa
+              if (st.cift) continue;
+              if (gunMevcut.length === 1) {
+                const h0 = parseInt(gunMevcut[0].baslangic_saati, 10);
+                for (const saat of saatler) {
+                  if (Math.abs(parseInt(saat, 10) - h0) !== 1) continue;
+                  const no = once + (parseInt(saat, 10) > h0 ? 1 : 0) + st.p + 1;
+                  const s = slot(gun, saat, no);
+                  if (!s || (s.dis && st.dis >= OTO_DIS_PARKUR_HAKKI)) continue;
+                  ekle(j, temel + s.maliyet + dersEkMaliyeti(gun, no) + OTO_M.ciftDers, st.p + 1, st.dis + (s.dis ? 1 : 0), 1, st, [s]);
+                }
+              } else if (!gunMevcut.length && st.p + 2 <= kalan) {
+                const no = once + st.p + 1;
+                for (let a = 0; a + 1 < saatler.length; a++) {
+                  if (parseInt(saatler[a + 1], 10) - parseInt(saatler[a], 10) !== 1) continue;
+                  const s1 = slot(gun, saatler[a], no), s2 = slot(gun, saatler[a + 1], no + 1);
+                  if (!s1 || !s2) continue;
+                  const dis = st.dis + (s1.dis ? 1 : 0) + (s2.dis ? 1 : 0);
+                  if (dis > OTO_DIS_PARKUR_HAKKI) continue;
+                  ekle(j, temel + s1.maliyet + s2.maliyet + dersEkMaliyeti(gun, no) + dersEkMaliyeti(gun, no + 1) + OTO_M.ciftDers, st.p + 2, dis, 1, st, [s1, s2]);
+                }
               }
             }
-            // 5) Açık günlerde yer yoksa yeni gün aç (Dış Parkur öncelikli)
-            if (!secim) {
-              secim = disAday || disTum
-                || slotAra(normalSaatler, adayGunHavuzu, false)
-                || (tumIsGunleriHavuzu.length ? slotAra(normalSaatler, tumIsGunleriHavuzu, false) : null);
-            }
-          }
-        } else {
-          // Normal derslerde de önce 1 kişilik saati 2 kişiye tamamla
-          secim = slotAra(normalSaatler, adayGunHavuzu, true)
-            || slotAra(normalSaatler, adayGunHavuzu, false);
-          if (!secim && tumIsGunleriHavuzu.length) {
-            secim = slotAra(normalSaatler, tumIsGunleriHavuzu, true)
-              || slotAra(normalSaatler, tumIsGunleriHavuzu, false);
-            if (secim) {
-              uyarilar.push(`${isoToTr(secim.gun)} günü aday gün kısıtı yetmediği için boş iş günü açılarak planlandı.`);
-            }
           }
         }
-        // Sıkışık takvim yedeği: kronolojik sınır yüzünden slot bulunamadıysa normal saatte son çare (15:00/16:00 yasağı hâlâ korunur!)
-        if (!secim && minGunSiniri && !aSinifiMinGun) {
-          const yedek = (saatler, havuz) => enIyiSlotSec(saatler, buDersSinif, ilkA2MotorId, dersNo, isLastLesson, "", kalanSonraki, havuz, hedefGun, false);
-          secim = yedek(normalSaatler, adayGunHavuzu) || (tumIsGunleriHavuzu.length ? yedek(normalSaatler, tumIsGunleriHavuzu) : null);
-        }
-        }
-        aralikSiki = null;
-
-        if (secim) {
-          const h = parseInt(secim.saat.split(":")[0], 10);
-          taslak.push({
-            kullanici_id: state.user?.id,
-            kurs_kayit_id: kurs?.id || null,
-            aday_id: adayId,
-            motosiklet_id: secim.motor.id,
-            ders_tarihi: secim.gun,
-            baslangic_saati: secim.saat,
-            bitis_saati: `${String(h + 1).padStart(2, "0")}:00`,
-            asama: buDersSinif,
-            ders_tipi: "Normal",
-            durum: "PLANLANDI",
-            birim_ucret: Number(state.ayarlar.normal_ders_ucreti) || 380
-          });
-          if (isoHaftaGunuIdx(secim.gun) === 4) perCount++;
-          if (isoHaftaGunuIdx(secim.gun) === 5) cumCount++;
-          if (taslak.filter(t => t.ders_tarihi === secim.gun).length > 1) {
-            uyarilar.push(`Sınav tarihi çok yakın olduğu için ${isoToTr(secim.gun)} gününe aynı gün 2. ders (${secim.saat}) yerleştirildi.`);
-          }
-          if (is16Exception) {
-            uyarilar.push(`${isoToTr(secim.gun)} günü normal saatler dolu olduğu için ${secim.saat} Dış Parkur özel istisnası kullanıldı.`);
-          } else if (!baslangicAktifGunSet.has(secim.gun) && secim.dayOcc === 0) {
-            uyarilar.push(`${isoToTr(secim.gun)} günü yeni çalışma günü olarak açıldı (mevcut günlerde uygun saat/aralık doluydu).`);
-            baslangicAktifGunSet.add(secim.gun);
-          }
-        } else {
-          if (tasimModu !== "ucuncu_kisi" && acikGunVarMi()) {
-            tasimGerekli = true;
-          } else {
-            eksikDersNolar.push(dersNo);
-          }
-        }
+        const secimler = [];
+        for (let st = enIyi.st; st; st = st.onceki) secimler.unshift(...st.secim);
+        return { maliyet: enIyi.toplam, secimler };
       }
+
+      let sonuc = null;
+      for (const t of tercihler) {
+        const r = enIyiDizi(t);
+        if (!sonuc || r.maliyet < sonuc.maliyet) sonuc = r;
+      }
+
+      const plan = sonuc.secimler.map(s => ({
+        kullanici_id: state.user?.id,
+        kurs_kayit_id: kurs?.id || null,
+        aday_id: adayId,
+        motosiklet_id: s.motor.id,
+        ders_tarihi: s.gun,
+        baslangic_saati: s.saat,
+        bitis_saati: `${String(parseInt(s.saat, 10) + 1).padStart(2, "0")}:00`,
+        asama: s.sinif,
+        ders_tipi: "Normal",
+        durum: "PLANLANDI",
+        birim_ucret: Number(state.ayarlar.normal_ders_ucreti) || 380
+      }));
+
+      // Ön izleme için her satırın açıklaması
+      const sirali = [...mevcut, ...plan].sort(dersSaatKarsilastir);
+      const bilgi = plan.map((p, i) => {
+        const s = sonuc.secimler[i];
+        const no = sirali.indexOf(p) + 1;
+        const notlar = [];
+        if (s.dis) notlar.push("Dış Parkur");
+        if (bilmeyenDersiMi(aday) && no <= 3) notlar.push(`Bilmeyen ${no}. ders`);
+        notlar.push(`${s.kisi + 1}. kişi`);
+        notlar.push(acikGunler.has(p.ders_tarihi) ? "açık gün" : "yeni gün");
+        return { no, notlar };
+      });
+
+      const kisaGun = (g) => `${isoToTr(g).slice(0, 5)} ${gunKisaAdi(g)}`;
+      const uyarilar = [];
+      const yeniGunler = [...new Set(plan.map(p => p.ders_tarihi).filter(g => !acikGunler.has(g)))];
+      const acikDers = plan.filter(p => acikGunler.has(p.ders_tarihi)).length;
+      if (acikDers) uyarilar.push(`${acikDers} ders açılmış günlere yerleştirildi.`);
+      if (yeniGunler.length) {
+        const neden = gunler.some(g => acikGunler.has(g)) ? "açık günler yetmedi ya da kurallara uyan yer yoktu" : "sınavdan önce açılmış gün yoktu";
+        uyarilar.push(`${yeniGunler.length} yeni gün açıldı (${neden}): ${yeniGunler.map(kisaGun).join(", ")}.`);
+      }
+      sonuc.secimler.forEach(s => {
+        const yer = `${kisaGun(s.gun)} ${s.saat}`;
+        if (s.esneklik.includes("ucuncu")) uyarilar.push(`${yer}: sınav haftası olduğu için 3. kişi olarak yazıldı.`);
+        if (s.esneklik.includes("bilmeyen3")) uyarilar.push(`${yer}: başka yer kalmadığı için "Bilmiyor" adayların 3. dersi aynı saate denk geldi.`);
+        if (s.esneklik.includes("disA3")) uyarilar.push(`${yer}: başka yer kalmadığı için A sınıfı 3. ders Dış Parkur'a yazıldı.`);
+      });
+      const gunSay = {};
+      sirali.forEach(d => { gunSay[d.ders_tarihi] = (gunSay[d.ders_tarihi] || 0) + 1; });
+      [...new Set(plan.map(p => p.ders_tarihi))].filter(g => gunSay[g] > 1)
+        .forEach(g => uyarilar.push(`Sınava yeterli gün kalmadığı için ${kisaGun(g)} gününe aynı gün 2. ders yazıldı.`));
+      if (uygunGunSet.size) {
+        const disi = [...new Set(plan.map(p => p.ders_tarihi).filter(g => !uygunGunSet.has(gunAdi(g))))];
+        if (disi.length) uyarilar.push(`Adayın seçtiği günler yetmediği için şu günler eklendi: ${disi.map(kisaGun).join(", ")}.`);
+      }
+      if (plan.length && sinavHaftasi.length && !sinavHaftasi.includes(sirali[sirali.length - 1].ders_tarihi)) {
+        uyarilar.push("Son ders sınavdan önceki Çarşamba–Cuma günlerine yerleştirilemedi.");
+      }
+      const eksikDersNolar = Array.from({ length: kalan - plan.length }, (_, i) => mevcut.length + plan.length + i + 1);
       if (eksikDersNolar.length) {
-        uyarilar.push(`${eksikDersNolar.map(n => n + ". ders").join(", ")} için uygun saat/motosiklet bulunamadı; kalan dersler planlandı. Kaydedip eksik dersi manuel ekleyebilirsiniz.`);
+        const calismayan = [...new Set(eksikDersNolar.map(n => adayDersMotoru(adayId, sinifNo(n))).filter(m => m && !motorCalisiyorMu(m)))];
+        calismayan.forEach(m => uyarilar.push(`Adayın motosikleti ${adayMotorEtiketi(m)} ${m.durum === "Bakimda" ? "bakımda" : "pasif"}; aday başka motosiklete yazılmadığı için bu motordaki dersler planlanmadı.`));
+        uyarilar.push(`${eksikDersNolar.map(n => n + ". ders").join(", ")} için adayın kendi motosikletinin boş olduğu, kurallara uygun gün/saat kalmadı. Kaydedip eksik dersi elle ekleyebilirsiniz.`);
       }
 
-      taslak.sort(dersSaatKarsilastir);
-      const doluAcikGunler = [...new Set(tumIsGunleriHavuzu.filter(g => tumAktif.some(d => d.ders_tarihi === g) || taslak.some(t => t.ders_tarihi === g)))];
-      const bosAcilabilirGunler = tumIsGunleriHavuzu.filter(g => !tumAktif.some(d => d.ders_tarihi === g) && !taslak.some(t => t.ders_tarihi === g));
-      if (tasimGerekli) {
-        uyarilar.unshift(`Açık günler (${doluAcikGunler.slice(0, 6).map(g => `${isoToTr(g).slice(0,5)} ${gunKisaAdi(g)}`).join(", ")}) 2'şer kişiyle doldu. Ek gün açabilir veya açık günlere 3. kişiyi ekleyebilirsiniz.`);
-      }
-      const _yeniGunSayisi = taslak.filter(t => !baslangicAktifGunSet.has(t.ders_tarihi)).length;
-      const _toplamSkor = taslak.reduce((acc, t) => {
-        const ayni = [...tumAktif, ...taslak].filter(d => d.ders_tarihi === t.ders_tarihi && String(d.baslangic_saati).slice(0, 5) === String(t.baslangic_saati).slice(0, 5)).length;
-        return acc + (ayni >= 2 ? 5000 : 0);
-      }, 0);
-      return { plan: taslak, uyarilar, tasimGerekli, eksikDersNolar, hedefKalan: kalanAdet, doluAcikGunler, bosAcilabilirGunler, _yeniGunSayisi, _toplamSkor };
+      return { plan, uyarilar, bilgi, eksikDersNolar, hedefKalan: kalan };
     }
 
     // Pure JS Real OOXML .xlsx Generator (with merged left hour cells & borders)
@@ -4845,7 +4767,7 @@
             const aDersler = state.dersler.filter(x => String(x.aday_id) === String(d.aday_id) && x.durum !== "İPTAL EDİLDİ").sort(dersSaatKarsilastir);
             const sira = Math.max(1, aDersler.findIndex(x => String(x.id) === String(d.id)) + 1);
             const toplam = adayToplamHedef(d.aday_id);
-            const infoStr = `${a?.ad_soyad || "Aday"} – ${mb.sinif} – ${mb.model} – ${mb.plaka} – ${sira}/${toplam}`;
+            const infoStr = `${a?.ad_soyad || "Aday"} – ${mb.sinif} – ${mb.model} – ${mb.plaka} – ${sira}/${toplam}` + [disParkurNotu(d), bilmeyenNotu(d)].filter(Boolean).map(t => ` – ${t}`).join("");
             rows.push({ a: idx === 0 ? g.saat : "", b: infoStr, sA: 3, sB: 3 });
           });
           const endRow = rows.length;
@@ -5136,10 +5058,10 @@
 
       const aySinav = state.sinavGorevleri.filter(g => String(g.sinav_tarihi || "").startsWith(ym) && (!g.aday_id || adaySubeGosterilirMi(adayBul(g.aday_id))));
       const sinavSaat = aySinav.reduce((acc, g) => {
-        const basParts = String(g.mesai_baslangic || "07:00").split(":").map(Number);
-        const basSaat = (Number.isFinite(basParts[0]) ? basParts[0] : 7) + ((Number.isFinite(basParts[1]) ? basParts[1] : 0) / 60);
-        const bitParts = String(g.mesai_bitis || "16:30").split(":").map(Number);
-        const bitSaat = (Number.isFinite(bitParts[0]) ? bitParts[0] : 16) + ((Number.isFinite(bitParts[1]) ? bitParts[1] : 30) / 60);
+        const basParts = String(g.mesai_baslangic || SINAV_MESAI_BASLANGIC).split(":").map(Number);
+        const basSaat = (Number.isFinite(basParts[0]) ? basParts[0] : 7) + ((Number.isFinite(basParts[1]) ? basParts[1] : 30) / 60);
+        const bitParts = String(g.mesai_bitis || SINAV_MESAI_BITIS).split(":").map(Number);
+        const bitSaat = (Number.isFinite(bitParts[0]) ? bitParts[0] : 17) + ((Number.isFinite(bitParts[1]) ? bitParts[1] : 0) / 60);
         return acc + Math.max(0, bitSaat - basSaat);
       }, 0);
       const _sinavSaatUcret = (typeof sinavSaatUcretiGet === "function") ? sinavSaatUcretiGet() : saatUcret;
@@ -5425,9 +5347,10 @@
                 <div style="min-width:0;">
                   <div class="row" style="gap:6px;">
                     <b style="font-size:14.5px;">${escHtml(a?.ad_soyad || "Aday")}</b>
-                    <span class="tag ${durumPill}">${escHtml(d.durum)}</span>
+                    <span class="tag ${durumPill}">${escHtml(d.durum)}</span>${dersNotEtiketleriHtml(d)}
                   </div>
                   <div class="sub">${escHtml(mb.sinif)} • ${escHtml(mb.plaka)} ${mb.atanmis ? `(${escHtml(mb.model)})` : ""}</div>
+                  ${ogrendiDugmesiHtml(d)}
                   ${notTxt ? `<div class="sub" style="color:var(--amber-light);">Not: ${escHtml(notTxt)}</div>` : ""}
                 </div>
               </div>
@@ -5521,29 +5444,39 @@
       renderAktifSekme();
     };
 
+    function dersinSabitMotoru(d) {
+      const sinif = adaySinifKodu(d.aday_id);
+      const cls = (sinif === "A" && (String(d.asama || "") === "A2" || adayDersSirasiBul(d) <= aSinifiA2Sinir(adayBul(d.aday_id)))) ? "A2" : sinif;
+      return adayDersMotoru(d.aday_id, cls);
+    }
     window.tekDersMotorDegistirModal = (dersId) => {
       const d = state.dersler.find(x => String(x.id) === String(dersId));
       if (!d) return;
-      const dAdaySube = adaySubeKodu(adayBul(d.aday_id));
-      const ayniSaat = state.dersler.filter(x => x.ders_tarihi === d.ders_tarihi && String(x.baslangic_saati).slice(0, 5) === String(d.baslangic_saati).slice(0, 5) && x.durum !== "İPTAL EDİLDİ" && String(x.id) !== String(d.id) && dersSubeGosterilirMi(x, dAdaySube));
-      const doluPlaka = new Set(ayniSaat.map(x => normalizePlaka(motorBul(x.motosiklet_id)?.plaka)).filter(Boolean));
-      const opts = state.motosikletler.filter(m => motorSubeGosterilirMi(m, dAdaySube)).map(m => {
-        const pl = normalizePlaka(m.plaka);
-        const cakisma = pl && doluPlaka.has(pl);
-        return `<option value="${m.id}" ${String(m.id) === String(d.motosiklet_id) ? "selected" : ""} ${cakisma ? "disabled" : ""}>${escHtml(motorSinifi(m))} • ${escHtml(m.marka)} ${escHtml(m.model)} (${escHtml(m.plaka || "-")})${cakisma ? " — Bu Saatte Dolu" : ""}</option>`;
-      }).join("");
-      $("genelModalBaslik").textContent = "Motosiklet Değiştir";
-      $("genelModalGovde").innerHTML = `
-        <label>Yeni Motosiklet (Plaka Çakışması Engellenir)</label>
-        <select id="mdlMotorSec" style="margin-bottom:12px;">${opts}</select>
-        <button type="button" class="btn btn-amber" style="width:100%;" onclick="tekDersMotorKaydet('${d.id}')">Motosikleti Güncelle</button>
-      `;
+      const sabit = dersinSabitMotoru(d);
+      const simdiki = motorBul(d.motosiklet_id);
+      const saat = String(d.baslangic_saati).slice(0, 5);
+      const dolu = sabit && state.dersler.some(x => String(x.id) !== String(d.id) && x.durum !== "İPTAL EDİLDİ" && x.ders_tarihi === d.ders_tarihi && String(x.baslangic_saati).slice(0, 5) === saat
+        && (String(x.motosiklet_id) === String(sabit.id) || (normalizePlaka(sabit.plaka) && normalizePlaka(motorBul(x.motosiklet_id)?.plaka) === normalizePlaka(sabit.plaka))));
+      $("genelModalBaslik").textContent = "Adayın Motosikleti";
+      let govde;
+      if (!sabit) {
+        govde = `<div class="sub" style="margin-bottom:12px;">Bu adayda bu ders sınıfı için tanımlı motosiklet yok. Aday profilinden motosiklet tanımlayın.</div>`;
+      } else if (simdiki && String(simdiki.id) === String(sabit.id)) {
+        govde = `<div class="sub" style="margin-bottom:12px;">Bu adayın motosikleti sabittir: <b>${escHtml(adayMotorEtiketi(sabit))}</b>. Ders başka motosiklete aktarılamaz.</div>`;
+      } else {
+        govde = `<div class="sub" style="margin-bottom:12px;">Bu ders farklı motosiklette kayıtlı (${escHtml(adayMotorEtiketi(simdiki) || "-")}). Adayın motosikleti: <b>${escHtml(adayMotorEtiketi(sabit))}</b>${dolu ? " — bu saatte dolu, dersi başka saate taşıyın." : (!motorCalisiyorMu(sabit) ? " — bakımda/pasif." : "")}</div>
+          ${!dolu && motorCalisiyorMu(sabit) ? `<input type="hidden" id="mdlMotorSec" value="${sabit.id}" /><button type="button" class="btn btn-amber" style="width:100%;margin-bottom:8px;" onclick="tekDersMotorKaydet('${d.id}')">Adayın motosikletine al</button>` : ""}`;
+      }
+      $("genelModalGovde").innerHTML = govde + `<button type="button" class="btn" style="width:100%;" onclick="modalKapat('genelModal')">Kapat</button>`;
       $("genelModal").classList.remove("hidden");
     };
     window.tekDersMotorKaydet = async (dersId) => {
-      const mId = $("mdlMotorSec").value;
+      const mId = $("mdlMotorSec")?.value;
       const m = motorBul(mId);
-      const { error } = await safeDbWrite("dersler", "update", { motosiklet_id: mId, asama: m ? motorSinifi(m) : "A2" }, "id", dersId);
+      const ders = state.dersler.find(x => String(x.id) === String(dersId));
+      const sabit = ders && dersinSabitMotoru(ders);
+      if (!m || !sabit || String(sabit.id) !== String(mId)) return toast("Aday yalnızca kendi motosikletine yazılabilir.");
+      const { error } = await safeDbWrite("dersler", "update", { motosiklet_id: mId, asama: motorSinifi(m) }, "id", dersId);
       if (error) return toast("Güncellenemedi: " + error.message);
       const d = state.dersler.find(x => String(x.id) === String(dersId));
       if (d) { d.motosiklet_id = mId; if (m) d.asama = motorSinifi(m); }
@@ -5584,13 +5517,19 @@
 
     window.mdlAddAdayDegisti = () => {
       const adayId = $("mdlAddAday")?.value;
-      if (!adayId || !$("mdlAddMotor")) return;
-      const sabitM = adaySabitMotorBul(adayId);
-      if (sabitM) { $("mdlAddMotor").value = String(sabitM.id); return; }
-      const sinif = adaySinifKodu(adayId);
-      const _aSubeM = adaySubeKodu(adayBul(adayId));
-      const uygunM = state.motosikletler.find(m => motorSubeGosterilirMi(m, _aSubeM) && motorSinifi(m) === (sinif === "A" ? "A2" : sinif));
-      if (uygunM) $("mdlAddMotor").value = String(uygunM.id);
+      const sel = $("mdlAddMotor");
+      if (!adayId || !sel) return;
+      const tarih = state.seciliDetayTarih || state.seciliTakvimTarihi || bugunISO();
+      const saat = $("mdlAddSaat")?.value || state.seciliDetaySaat || "17:00";
+      const ders = adayDersSinifiBul(adayId, tarih, saat);
+      const sabit = adayDersMotoru(adayId, ders.sinif);
+      const sube = adaySubeKodu(adayBul(adayId));
+      const liste = sabit ? [sabit] : state.motosikletler.filter(m => motorSubeGosterilirMi(m, sube) && motorSinifi(m) === ders.sinif && motorCalisiyorMu(m));
+      const onceki = sel.value;
+      sel.innerHTML = liste.map(m => `<option value="${m.id}">${escHtml(motorSinifi(m))} • ${escHtml(m.marka)} ${escHtml(m.model)} (${escHtml(m.plaka || "-")})</option>`).join("");
+      if (liste.some(m => String(m.id) === onceki)) sel.value = onceki;
+      sel.disabled = Boolean(sabit);
+      if ($("mdlAddMotorEtiket")) $("mdlAddMotorEtiket").textContent = sabit ? "Motosiklet (adayın motoru, değişmez)" : "Motosiklet";
     };
     window.dersDetayAdayEkleModal = () => {
       const tarih = state.seciliDetayTarih || state.seciliTakvimTarihi || bugunISO();
@@ -5601,7 +5540,6 @@
       const aktifAdaylar = state.adaylar.filter(a => adayDurumTuru(a) === "aktif" && adaySubeGosterilirMi(a));
       if (!aktifAdaylar.length) return toast("Bu şubede aktif bir aday bulunmuyor.");
       const adayOpts = aktifAdaylar.map(a => `<option value="${a.id}">${escHtml(a.ad_soyad)} (${escHtml(adaySinifKodu(a.id))})</option>`).join("");
-      const motorOpts = state.motosikletler.filter(m => motorSubeGosterilirMi(m)).map(m => `<option value="${m.id}">${escHtml(motorSinifi(m))} • ${escHtml(m.marka)} ${escHtml(m.model)} (${escHtml(m.plaka || "-")})</option>`).join("");
       const saatlerTum = ["09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00","19:00","20:00","21:00","22:00"];
       const saatOpts = saatlerTum.map(h => {
         const cnt = state.dersler.filter(d => d.ders_tarihi === tarih && String(d.baslangic_saati).slice(0, 5) === h && d.durum !== "İPTAL EDİLDİ" && dersSubeGosterilirMi(d)).length;
@@ -5610,11 +5548,11 @@
       $("genelModalBaslik").textContent = `${isoToTr(tarih)} — Manuel Ders Ekle`;
       $("genelModalGovde").innerHTML = `
         <label>Saat</label>
-        <select id="mdlAddSaat" style="margin-bottom:8px;">${saatOpts}</select>
+        <select id="mdlAddSaat" style="margin-bottom:8px;" onchange="mdlAddAdayDegisti()">${saatOpts}</select>
         <label>Aday</label>
         <select id="mdlAddAday" style="margin-bottom:8px;" onchange="mdlAddAdayDegisti()">${adayOpts}</select>
-        <label>Motosiklet</label>
-        <select id="mdlAddMotor" style="margin-bottom:12px;">${motorOpts}</select>
+        <label id="mdlAddMotorEtiket">Motosiklet</label>
+        <select id="mdlAddMotor" style="margin-bottom:12px;"></select>
         <button type="button" id="btnMdlDerseEkle" class="btn btn-amber" style="width:100%;" onclick="saateAdayKaydet()">Derse Ekle</button>
       `;
       mdlAddAdayDegisti();
@@ -5634,7 +5572,7 @@
       if (yolCak) {
         return toast(`⛔ Yol Payı Çakışması: ${subeEtiketi(yolCak.sube)} şubesinde ${String(yolCak.saat).slice(0, 5)} dersi var (en az 2 saat yol boşluğu gerekir).`);
       }
-      if (tarihteSinavVarMi(tarih) && !confirm(`⚠️ ${isoToTr(tarih)} tarihinde kayıtlı Sınav Günü (07:00–16:30) var.\n\nYine de ${saat} saatine ders eklemek istiyor musunuz?`)) return;
+      if (tarihteSinavVarMi(tarih) && !confirm(`⚠️ ${isoToTr(tarih)} tarihinde kayıtlı Sınav Günü (07:30–17:00) var.\n\nYine de ${saat} saatine ders eklemek istiyor musunuz?`)) return;
       const ayniSaat = state.dersler.filter(d => d.ders_tarihi === tarih && String(d.baslangic_saati).slice(0, 5) === saat && d.durum !== "İPTAL EDİLDİ" && dersSubeGosterilirMi(d, ekleSube));
       if (ayniSaat.length >= MAKS_MANUEL_SAAT_ADAY) {
         return toast("Bu saatte maksimum 4 aday kapasitesi doludur (5. aday eklenemez).");
@@ -5642,7 +5580,13 @@
       if (ayniSaat.some(d => String(d.aday_id) === String(adayId))) return toast("Bu aday zaten bu saatte kayıtlı.");
       if (!zorla && ekleAdayObj && ilkDersKayitGunundeMi(ekleAdayObj, tarih) && !confirm(KAYIT_GUNU_UYARI)) return;
       const m = motorBul(motorId);
-      if (m && ayniSaat.some(d => normalizePlaka(motorBul(d.motosiklet_id)?.plaka) === normalizePlaka(m.plaka))) {
+      const ekleDers = adayDersSinifiBul(adayId, tarih, saat);
+      const ekleSabit = adayDersMotoru(adayId, ekleDers.sinif);
+      if (ekleSabit && String(motorId) !== String(ekleSabit.id)) return toast(`Bu aday yalnızca kendi motosikletine yazılır: ${adayMotorEtiketi(ekleSabit)}.`);
+      if (!m) return toast(`${ekleDers.sinif} sınıfında uygun motosiklet yok; ders eklenmedi.`);
+      if (!motorCalisiyorMu(m)) return toast(motorYazilamazMesaji(m));
+      if (motorSinifi(m) !== ekleDers.sinif) return toast(`${ekleDers.sira}. ders ${ekleDers.sinif} sınıfı motosikletle yapılır.`);
+      if (ayniSaat.some(d => String(d.motosiklet_id) === String(m.id) || (normalizePlaka(m.plaka) && normalizePlaka(motorBul(d.motosiklet_id)?.plaka) === normalizePlaka(m.plaka)))) {
         return toast("Aynı plaka/motosiklet bu saatte başka bir adaya atanmış.");
       }
       const ekleDersSay = state.dersler.filter(d => String(d.aday_id) === String(adayId) && d.durum !== "İPTAL EDİLDİ").length;
@@ -5746,7 +5690,7 @@
         const a = adayBul(d.aday_id);
         const mb = adayDersMotorBilgisi(d);
         const saatStr = String(d.baslangic_saati).slice(0, 5);
-        return `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.08);font-size:12.5px;"><b>${saatStr}</b>${isDisParkurSaat(saatStr) ? ' <span style="color:#fbbf24;">(Dış)</span>' : ""} • ${escHtml(a?.ad_soyad || "Aday")} <span style="color:#94a3b8;">(${escHtml(mb.sinif)} • ${escHtml(mb.plaka)})</span></div>`;
+        return `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.08);font-size:12.5px;"><b>${saatStr}</b>${disParkurNotu(d) ? ' <span style="color:#fbbf24;">(Dış Parkur)</span>' : ""} • ${escHtml(a?.ad_soyad || "Aday")} <span style="color:#94a3b8;">(${escHtml(mb.sinif)} • ${escHtml(mb.plaka)})</span>${bilmeyenNotu(d) ? ` <span style="color:#fbbf24;">${bilmeyenNotu(d)}</span>` : ""}</div>`;
       }).join("");
       $("genelModalBaslik").textContent = `${uzunTarihTr(tarih)} Raporu`;
       $("genelModalGovde").innerHTML = `
@@ -5772,11 +5716,11 @@
       const tatilBilgi = resmiTatilBul(secili);
       const takvimSinavKaydiBul = (iso) => (state.sinavGorevleri || []).find(g => g.sinav_tarihi === iso && adaySubeGosterilirMi(adayBul(g.aday_id)));
       const seciliSinav = takvimSinavKaydiBul(secili);
-      $("takOzet").textContent = `${uzunTarihTr(secili)} • ${gunDers.length} ders planlı${seciliSinav ? ` • 🏆 Sınav Günü (${String(seciliSinav.mesai_baslangic || seciliSinav.baslangic_saati || "07:00").slice(0,5)}–${String(seciliSinav.mesai_bitis || seciliSinav.bitis_saati || "16:30").slice(0,5)})` : ""}${tatilBilgi ? ` • 🇹🇷 ${tatilBilgi.ad} (${tatilBilgi.tur})` : ""}`;
+      $("takOzet").textContent = `${uzunTarihTr(secili)} • ${gunDers.length} ders planlı${seciliSinav ? ` • 🏆 Sınav Günü (${String(seciliSinav.mesai_baslangic || seciliSinav.baslangic_saati || SINAV_MESAI_BASLANGIC).slice(0,5)}–${String(seciliSinav.mesai_bitis || seciliSinav.bitis_saati || SINAV_MESAI_BITIS).slice(0,5)})` : ""}${tatilBilgi ? ` • 🇹🇷 ${tatilBilgi.ad} (${tatilBilgi.tur})` : ""}`;
 
       const aktifEkleAday = state.takvimDersEkleAdayId ? adayBul(state.takvimDersEkleAdayId) : null;
       const manuelDersMaxKapasite = (dersNoVal, saatVal) => {
-        if (saatVal === "16:00") return MAKS_MANUEL_SAAT_ADAY;
+        if (isDisParkurSaat(saatVal)) return MAKS_MANUEL_SAAT_ADAY;
         // 1., 2. ve 4. dersler kesinlikle en fazla 3 kişi; 3., 5., 6., 7.+ derslerde manuel 4. kişi açılabilir
         return (dersNoVal === 1 || dersNoVal === 2 || dersNoVal === 4) ? MAKS_OTO_SAAT_ADAY : MAKS_MANUEL_SAAT_ADAY;
       };
@@ -5788,13 +5732,10 @@
         if (!aktifEkleAday || haftaSonuMu(iso) || iso < bugun) return { prio: false, bosStandart: 0, doluOncelik: false };
         if (aktifUygunGunSet.size && !aktifUygunGunSet.has(gunAdi(iso))) return { prio: false, bosStandart: 0, doluOncelik: false };
         const sinifA = adaySinifKodu(aktifEkleAday.id);
-        const sabitMA = adaySabitMotorBul(aktifEkleAday.id);
         const mevSay = state.dersler.filter(d => String(d.aday_id) === String(aktifEkleAday.id) && d.durum !== "İPTAL EDİLDİ").length;
         const dNo = degistirModu ? Math.max(1, mevSay) : (mevSay + 1);
         const bSinif = (sinifA === "A" && dNo <= aSinifiA2Sinir(aktifEkleAday)) ? "A2" : sinifA;
-        const tMotorId = (sinifA === "A" && dNo <= aSinifiA2Sinir(aktifEkleAday))
-          ? (state.dersler.find(d => String(d.aday_id) === String(aktifEkleAday.id) && d.asama === "A2" && d.durum !== "İPTAL EDİLDİ")?.motosiklet_id || null)
-          : (sabitMA?.id || null);
+        const tMotorId = adayDersMotoru(aktifEkleAday.id, bSinif)?.id || null;
         const gDers = state.dersler.filter(d => d.ders_tarihi === iso && d.durum !== "İPTAL EDİLDİ" && dersSubeGosterilirMi(d, adaySubeKodu(aktifEkleAday)));
         const saatKontrolList = [...new Set([...adayOtoSaatleri(aktifEkleAday, iso), ...(adaySubeKodu(aktifEkleAday) === "AVCILAR" ? [] : DIS_PARKUR_SAATLER)])].sort();
         let bosStandart = 0;
@@ -5910,9 +5851,7 @@
         const dersNo = mevcutDersSay + 1;
         const _a2SinirTk = aSinifiA2Sinir(ekleAday);
         const buSinif = (sinif === "A" && dersNo <= _a2SinirTk) ? "A2" : sinif;
-        const tercihMotorId = (sinif === "A" && dersNo <= _a2SinirTk)
-          ? (state.dersler.find(d => String(d.aday_id) === String(ekleAday.id) && d.asama === "A2" && d.durum !== "İPTAL EDİLDİ")?.motosiklet_id || null)
-          : (sabitM?.id || null);
+        const tercihMotorId = adayDersMotoru(ekleAday.id, buSinif)?.id || null;
         const saatHavuzu = [...new Set([...otoNormalSaatler(secili), ...DIS_PARKUR_SAATLER])];
         const ekleBilmeyen1 = bilmeyenMi(ekleAday) && dersNo <= 2;
         const ekleBilmeyenIlk3 = bilmeyenMi(ekleAday) && dersNo <= 3 && mevcutDersSay < 7;
@@ -5925,7 +5864,7 @@
             return da && bilmeyenMi(da) && adayDersSirasiBul(d) <= 2;
           }).length;
           const bilmeyenCakisma = ekleBilmeyen1 && mevcutIlk2Bilmeyen >= 1;
-          const bilmeyenDisYasak = ekleBilmeyenIlk3 && isDisParkurSaat(s);
+          const bilmeyenDisYasak = ekleBilmeyenIlk3 && isDisParkurSaat(s) && !disParkurDersUygunMu(ekleAday, dersNo);
           const motor = uygunMotorSec(buSinif, secili, s, tercihMotorId, [], false, null, adaySubeKodu(ekleAday));
           const dorduncuKisiMi = !isDisParkurSaat(s) && ayniSaat.length === MAKS_OTO_SAAT_ADAY && maxCap === MAKS_MANUEL_SAAT_ADAY;
           const musait = !adayZaten && ayniSaat.length < maxCap && Boolean(motor) && !bilmeyenCakisma && !bilmeyenDisYasak;
@@ -5993,7 +5932,7 @@
           <div class="row" style="justify-content:space-between;align-items:center;">
             <div>
               <div style="font-weight:900;color:#fde047;font-size:14px;">🏆 Sınav Günü</div>
-              <div class="sub">${String(seciliSinav.mesai_baslangic || seciliSinav.baslangic_saati || "07:00").slice(0,5)}–${String(seciliSinav.mesai_bitis || seciliSinav.bitis_saati || "16:30").slice(0,5)} • Öğle Molası: 12:15–13:00</div>
+              <div class="sub">${String(seciliSinav.mesai_baslangic || seciliSinav.baslangic_saati || SINAV_MESAI_BASLANGIC).slice(0,5)}–${String(seciliSinav.mesai_bitis || seciliSinav.bitis_saati || SINAV_MESAI_BITIS).slice(0,5)} • Öğle Molası: 12:15–13:00</div>
             </div>
             <button type="button" class="btn btn-sm btn-amber" onclick="if($('sgTarih'))$('sgTarih').value='${secili}';openView('sinav-gorevleri');">Listeyi Aç</button>
           </div>
@@ -6013,14 +5952,11 @@
                 .filter(x => String(x.aday_id) === String(d.aday_id) && x.durum !== "İPTAL EDİLDİ")
                 .sort(dersSaatKarsilastir);
               const dersNo = adayTumAktif.findIndex(x => String(x.id) === String(d.id)) + 1;
-              const bilmeyenEtiket = (a && bilmeyenMi(a) && dersNo > 0 && dersNo <= 2)
-                ? ` <span class="tag tag-warn" style="font-size:10px;padding:1px 6px;">Bilmiyor (${dersNo}.)</span>`
-                : "";
               const durumKisa = d.durum === "PLANLANDI" ? "P" : d.durum;
               return `
                 <div class="tak-row-item">
                   <div class="sub" style="flex:1;min-width:0;" onclick="event.stopPropagation(); state.seciliAdayId='${d.aday_id}'; aktifAdayBarGuncelle(); dersDetayAc('${secili}','${s}');">
-                    • <b>${escHtml(a?.ad_soyad || "Aday")}</b> — ${escHtml(mb.sinif)} · ${escHtml(mb.plaka)} (${escHtml(durumKisa)})${bilmeyenEtiket}
+                    • <b>${escHtml(a?.ad_soyad || "Aday")}</b> — ${escHtml(mb.sinif)} · ${escHtml(mb.plaka)} (${escHtml(durumKisa)})${dersNotEtiketleriHtml(d)}
                   </div>
                   <button type="button" class="btn-tak-sil" onclick="event.stopPropagation(); takvimDersSilDirekt('${d.id}', '${d.aday_id}')">Sil</button>
                 </div>`;
@@ -6114,11 +6050,9 @@
       const sabitM = adaySabitMotorBul(a.id);
       const _a2SinirTr = aSinifiA2Sinir(a);
       const buSinif = (sinif === "A" && sira <= _a2SinirTr) ? "A2" : sinif;
-      const tercihMotorId = (sinif === "A" && sira <= _a2SinirTr)
-        ? (d.motosiklet_id || state.dersler.find(x => String(x.aday_id) === String(a.id) && x.asama === "A2" && x.durum !== "İPTAL EDİLDİ")?.motosiklet_id || null)
-        : (sabitM?.id || d.motosiklet_id || null);
-      const motor = uygunMotorSec(buSinif, tarih, saat, tercihMotorId, [], false, dersId, adaySubeKodu(a));
-      if (!motor) return toast("Bu saatte adayın motosikleti müsait değil.");
+      const sabitTr = adayDersMotoru(a.id, buSinif);
+      const motor = uygunMotorSec(buSinif, tarih, saat, sabitTr?.id || null, [], false, dersId, adaySubeKodu(a));
+      if (!motor) return toast(motorYazilamazMesaji(sabitTr));
       const h = parseInt(saat.split(":")[0], 10);
       const yeniBitis = `${String(h + 1).padStart(2, "0")}:00`;
       const yeniAsama = buSinif;
@@ -6152,7 +6086,7 @@
       if (yolCakHizli) {
         return toast(`⛔ Yol Payı Çakışması: ${subeEtiketi(yolCakHizli.sube)} şubesinde ${String(yolCakHizli.saat).slice(0, 5)} dersi var (en az 2 saat yol boşluğu gerekir).`);
       }
-      if (tarihteSinavVarMi(tarih) && !confirm(`⚠️ ${isoToTr(tarih)} tarihinde kayıtlı Sınav Günü (07:00–16:30) var.\n\nYine de ${saat} saatine ders eklemek istiyor musunuz?`)) return;
+      if (tarihteSinavVarMi(tarih) && !confirm(`⚠️ ${isoToTr(tarih)} tarihinde kayıtlı Sınav Günü (07:30–17:00) var.\n\nYine de ${saat} saatine ders eklemek istiyor musunuz?`)) return;
       const ayniSaatHizli = state.dersler.filter(d => d.ders_tarihi === tarih && String(d.baslangic_saati).slice(0, 5) === saat && d.durum !== "İPTAL EDİLDİ" && dersSubeGosterilirMi(d, hizliSube));
       if (ayniSaatHizli.some(d => String(d.aday_id) === String(adayId))) return toast("Bu aday zaten bu saatte kayıtlı.");
       if (ayniSaatHizli.length >= MAKS_MANUEL_SAAT_ADAY) return toast("Bu ek saatte maksimum 4 aday kapasitesi doludur.");
@@ -6178,11 +6112,9 @@
       const dersNo = mevcutSay + 1;
       const _a2SinirOn = aSinifiA2Sinir(a);
       const buSinif = (sinif === "A" && dersNo <= _a2SinirOn) ? "A2" : sinif;
-      const tercihMotorId = (sinif === "A" && dersNo <= _a2SinirOn)
-        ? (state.dersler.find(d => String(d.aday_id) === String(adayId) && d.asama === "A2" && d.durum !== "İPTAL EDİLDİ")?.motosiklet_id || null)
-        : (sabitM?.id || null);
-      const motor = uygunMotorSec(buSinif, tarih, saat, tercihMotorId, [], false, null, adaySubeKodu(a));
-      if (!motor) return toast("Bu saatte adayın motosikleti müsait değil.");
+      const sabitHizli = adayDersMotoru(adayId, buSinif);
+      const motor = uygunMotorSec(buSinif, tarih, saat, sabitHizli?.id || null, [], false, null, adaySubeKodu(a));
+      if (!motor) return toast(motorYazilamazMesaji(sabitHizli));
       const h = parseInt(saat.split(":")[0], 10);
       const { data, error } = await safeDbWrite("dersler", "insert", {
         kullanici_id: state.user.id,
@@ -6422,14 +6354,17 @@
             ctx.fillStyle = "#0f172a"; ctx.font = "bold 19px -apple-system, sans-serif";
             ctx.fillText(ad, sx + timeW + 20, ry + rh / 2 + 6);
             const nameW = ctx.measureText(ad).width;
-            if (sira === 1 || sira >= hedef) {
-              const tLbl = sira === 1 ? "İlk Ders" : "Son Ders";
+            const bilNotu = bilmeyenNotu(d);
+            if (bilNotu || sira === 1 || sira >= hedef) {
+              const tLbl = bilNotu || (sira === 1 ? "İlk Ders" : "Son Ders");
+              const kirmizi = Boolean(bilNotu) || sira === 1;
+              const tw = bilNotu ? 108 : 66;
               const tx = sx + timeW + 30 + nameW;
-              _canvasRoundRect(ctx, tx, ry + rh / 2 - 11, 66, 20, 10);
-              ctx.fillStyle = sira === 1 ? "#fee2e2" : "#dcfce7"; ctx.fill();
+              _canvasRoundRect(ctx, tx, ry + rh / 2 - 11, tw, 20, 10);
+              ctx.fillStyle = kirmizi ? "#fee2e2" : "#dcfce7"; ctx.fill();
               ctx.textAlign = "center";
-              ctx.fillStyle = sira === 1 ? "#b91c1c" : "#166534"; ctx.font = "bold 11px -apple-system, sans-serif";
-              ctx.fillText(tLbl, tx + 33, ry + rh / 2 + 3);
+              ctx.fillStyle = kirmizi ? "#b91c1c" : "#166534"; ctx.font = "bold 11px -apple-system, sans-serif";
+              ctx.fillText(tLbl, tx + tw / 2, ry + rh / 2 + 3);
               ctx.textAlign = "left";
             }
             // Class badge
@@ -6583,9 +6518,15 @@
             ctx.fillStyle = "#0f2544"; ctx.font = `bold ${cols === 4 ? 11.5 : 13}px -apple-system, sans-serif`;
             ctx.fillText(saat, dx + 8, ry + rowH / 2 + 4);
             ctx.fillStyle = "#0f172a"; ctx.font = `bold ${cols === 4 ? 11.5 : 13}px -apple-system, sans-serif`;
-            const _isIlk = sira === 1, _isSon = sira >= hedef;
-            ctx.fillText(kisaAd, dx + 52, ry + rowH / 2 + ((_isIlk || _isSon) ? -2 : 4));
-            if (_isIlk || _isSon) {
+            const _isIlk = sira === 1, _isSon = sira >= hedef, _bil = bilmeyenNotu(d);
+            ctx.fillText(kisaAd, dx + 52, ry + rowH / 2 + ((_isIlk || _isSon || _bil) ? -2 : 4));
+            if (_bil) {
+              _canvasRoundRect(ctx, dx + 52, ry + rowH / 2 + 2, 76, 13, 6);
+              ctx.fillStyle = "#fef3c7"; ctx.fill();
+              ctx.strokeStyle = "#d97706"; ctx.lineWidth = 0.8; ctx.stroke();
+              ctx.fillStyle = "#92400e"; ctx.font = "bold 7.5px -apple-system, sans-serif";
+              ctx.fillText(_bil, dx + 52 + 6, ry + rowH / 2 + 11.2);
+            } else if (_isIlk || _isSon) {
               const _bw = _isIlk ? 44 : 49;
               _canvasRoundRect(ctx, dx + 52, ry + rowH / 2 + 2, _bw, 13, 6);
               ctx.fillStyle = _isIlk ? "#dcfce7" : "#fee2e2"; ctx.fill();
@@ -7337,7 +7278,7 @@
                 String(x.motosiklet_id || "") === String(curMotorId)
               ) : true;
               return `
-                <div class="participant-row" style="margin-bottom:8px;" data-ders-id="${d.id}">
+                <div class="participant-row" style="margin-bottom:8px;" data-ders-id="${d.id}" data-sinif="${escHtml(dSinif)}">
                   <div class="row" style="justify-content:space-between;margin-bottom:6px;">
                     <b>${di + 1}. Gelecek Ders (${escHtml(dSinif)})</b>
                     <span class="tag ${cakisma || !curMotorId ? "tag-err" : "tag-ok"}">${!curMotorId ? "Uygun Motor Yok" : (cakisma ? "⚠️ Saat Çakışması" : "✓ Müsait")}</span>
@@ -7379,6 +7320,14 @@
         baslangic_saati: $("bkSaat_" + dersId)?.value || "17:00",
         motosiklet_id: $("bkMot_" + dersId)?.value || ""
       };
+      // Aday tek motosiklete biner: aynı sınıftaki diğer derslerine de aynı motor uygulanır
+      const secilen = $("bkMot_" + dersId)?.value || "";
+      const satirSinif = document.querySelector(`#bkDersRows [data-ders-id="${dersId}"]`)?.getAttribute("data-sinif");
+      if (secilen) document.querySelectorAll("#bkDersRows [data-ders-id]").forEach(row => {
+        const dId = row.getAttribute("data-ders-id");
+        if (dId === String(dersId) || row.getAttribute("data-sinif") !== satirSinif) return;
+        rec.editted[dId] = { ders_tarihi: $("bkTar_" + dId)?.value || "", baslangic_saati: $("bkSaat_" + dId)?.value || "17:00", motosiklet_id: secilen };
+      });
       bakimKurtarmaYaz(motorId, rec);
       bakimKurtarmaRender(motorId);
     };
@@ -7388,7 +7337,9 @@
       const rec = bakimKurtarmaOku(motorId);
       if (!rec) return;
       rec.editted = rec.editted || {};
+      const secSinif = motorSinifi(motorBul(secId));
       document.querySelectorAll("#bkDersRows [data-ders-id]").forEach(row => {
+        if (row.getAttribute("data-sinif") !== secSinif) return;
         const dId = row.getAttribute("data-ders-id");
         rec.editted[dId] = {
           ders_tarihi: $("bkTar_" + dId)?.value || "",
@@ -7420,6 +7371,9 @@
           String(x.motosiklet_id || "") === String(yeniMId)
         );
         if (cakisma) return toast(`${isoToTr(tar)} ${saat} saatinde seçilen motosiklette çakışma var! Lütfen saati/motoru düzeltin.`);
+        if (guncellenecek.some(x => motorSinifi(x.ym) === motorSinifi(ym) && String(x.yeniMId) !== String(yeniMId))) {
+          return toast("Aday tek motosiklete biner: bütün dersleri aynı motosikleti seçin.");
+        }
         guncellenecek.push({ d, tar, saat, yeniMId, ym });
         if (adaySinifKodu(adayId) === motorSinifi(ym)) sonSabitMotorId = yeniMId;
       }
@@ -7439,9 +7393,9 @@
       if (sonSabitMotorId) {
         const k = adayKursBul(adayId);
         if (k) {
-          const { error: kUpdErr } = await db.from("kurs_kayitlari").update({ motosiklet_id: sonSabitMotorId }).eq("id", k.id);
+          const { error: kUpdErr } = await db.from("kurs_kayitlari").update({ motosiklet_id: sonSabitMotorId, baslangic_motosiklet_id: sonSabitMotorId }).eq("id", k.id);
           if (kUpdErr) toast("Sabit motor kaydı güncellenemedi: " + kUpdErr.message);
-          else k.motosiklet_id = sonSabitMotorId;
+          else { k.motosiklet_id = sonSabitMotorId; k.baslangic_motosiklet_id = sonSabitMotorId; }
         }
       }
       if (!rec.tamamlananIds.includes(String(adayId))) rec.tamamlananIds.push(String(adayId));
@@ -8498,7 +8452,7 @@
       if (_ogBtn) {
         const showOg = bilmeyenMi(a);
         _ogBtn.classList.toggle("hidden", !showOg);
-        _ogBtn.textContent = adayOgrendiMi(a) ? "↩ Tekrar Bilmiyor Yap" : "✓ İlk Derste Öğrendi";
+        _ogBtn.textContent = adayOgrendiMi(a) ? "↩ Tekrar Bilmiyor Yap" : "✓ Öğrendi";
       }
       const _grpSel = $("pGrupPartner");
       if (_grpSel) {
@@ -8586,6 +8540,7 @@
       Object.assign(a, { ad_soyad: ad || a.ad_soyad, telefon: tel || null, surus_seviyesi: $("pSeviye").value, baslangic_tarihi: pBas, sinav_tarihi: pSinav || null, notlar });
       const hedefAdet = Math.max(7, Number($("pDersAdet").value) || 7);
       const k = adayKursBul(a.id);
+      const oncekiSabitId = String(adaySabitMotorBul(a.id)?.id || "");
       const secilenMotorObj = mId ? motorBul(mId) : null;
       const yeniSinifK = secilenMotorObj ? motorSinifi(secilenMotorObj) : normalizeAsama(k?.ehliyet_sinifi || "A2");
       if (k) {
@@ -8608,6 +8563,7 @@
       }
       // Sabit motor değiştiyse gelecekteki PLANLANDI derslerini (A sınıfının ilk 3 A2 dersi hariç) yeni motora çakışma kontrolüyle aktar
       let aktarilan = 0, cakisan = 0;
+      const kalanDersler = [];
       if (mId && secilenMotorObj) {
         const bugun = bugunISO();
         const adaySinif = motorSinifi(secilenMotorObj);
@@ -8629,10 +8585,13 @@
             String(x.baslangic_saati || "").slice(0, 5) === saat &&
             (String(x.motosiklet_id || "") === String(mId) || (plaka && normalizePlaka(motorBul(x.motosiklet_id)?.plaka) === plaka))
           );
-          if (cakismaVar) { cakisan++; continue; }
+          if (cakismaVar) { cakisan++; kalanDersler.push(`${isoToTr(gd.ders_tarihi)} ${saat}`); continue; }
           const { error: dUpdErr } = await safeDbWrite("dersler", "update", { motosiklet_id: mId, asama: adaySinif }, "id", gd.id);
           if (!dUpdErr) { gd.motosiklet_id = mId; gd.asama = adaySinif; aktarilan++; }
         }
+      }
+      if (kalanDersler.length && oncekiSabitId !== String(mId)) {
+        alert(`Yeni motosiklet bu saatlerde dolu olduğu için şu dersler eski motosiklette kaldı:\n${kalanDersler.join("\n")}\n\nAday tek motosiklete binmeli: bu dersleri başka saate taşıyın.`);
       }
       bekleyenBannerGuncelle();
       aktifAdayBarGuncelle();
@@ -9234,17 +9193,7 @@
       aktifAdayBarGuncelle();
       renderPlanlama($("planAday").value);
     };
-    window.planlamaOnizleCalistir = (tasimModu = null) => {
-      if (tasimModu === "ek_gun" || tasimModu === "ucuncu_kisi") {
-        state.otoPlanTasimTercihi = tasimModu;
-        try { localStorage.setItem("moto_oto_tasim_tercih", tasimModu); } catch (_e) {}
-      } else if (!tasimModu || tasimModu === "sor") {
-        let kayitliTercih = state.otoPlanTasimTercihi || "";
-        if (!kayitliTercih) {
-          try { kayitliTercih = localStorage.getItem("moto_oto_tasim_tercih") || ""; } catch (_e) {}
-        }
-        tasimModu = kayitliTercih || "sor";
-      }
+    window.planlamaOnizleCalistir = () => {
       const adayId = $("planAday").value;
       if (!adayId) return toast("Aday seçin.");
       const engel = adayPlanlamaEngeliBul(adayId);
@@ -9254,22 +9203,9 @@
         $("planOnizleme").innerHTML = `<div class="sub" style="color:#fca5a5;">Eksik bilgi (${escHtml(engel.join(", "))}) nedeniyle ders planlaması yapılamaz.</div>`;
         return planlamaEngeliUyarisiGoster(adayId, engel);
       }
-      const res = akilliDersPlanUret(adayId, $("planSinavTarih").value || "", { tasimModu });
+      const res = akilliDersPlanUret(adayId, $("planSinavTarih").value || "");
       state.onizleme = res.plan;
       $("btnOnayla").disabled = res.plan.length === 0;
-      const tasimKartHtml = res.tasimGerekli ? `
-        <div style="margin-bottom:10px;padding:12px;border-radius:12px;border:1px solid rgba(245,158,11,0.7);background:rgba(245,158,11,0.12);">
-          <div style="font-weight:900;font-size:13.5px;color:#fbbf24;margin-bottom:4px;">⚠️ Açık Günler 2'şer Kişiyle Dolu (${res.plan.length}/${res.hedefKalan} ders yerleşti)</div>
-          <div class="sub" style="margin-bottom:6px;color:#fde68a;">
-            <b>Dolu günler:</b> ${res.doluAcikGunler.length ? res.doluAcikGunler.slice(0, 7).map(g => `${isoToTr(g).slice(0,5)} (${gunKisaAdi(g)})`).join(", ") : "-"}<br>
-            <b>Açılabilecek boş günler:</b> ${res.bosAcilabilirGunler.length ? res.bosAcilabilirGunler.slice(0, 7).map(g => `${isoToTr(g).slice(0,5)} (${gunKisaAdi(g)})`).join(", ") : "Boş gün kalmadı"}
-          </div>
-          <div class="sub" style="margin-bottom:8px;">Kalan dersler için bu adaya özel ne yapmak istersiniz? (Sonraki adaylarda tekrar 2 kişilik kuraldan başlar.)</div>
-          <div class="row" style="gap:8px;flex-wrap:wrap;">
-            ${res.bosAcilabilirGunler.length ? `<button type="button" class="btn btn-sm btn-green" style="flex:1;" onclick="planlamaOnizleCalistir('ek_gun')">📅 Ek Gün Aç (2'şer Kişi)</button>` : ""}
-            <button type="button" class="btn btn-sm btn-amber" style="flex:1;" onclick="planlamaOnizleCalistir('ucuncu_kisi')">👥 Açık Günlerde 3. Kişiyi Aç</button>
-          </div>
-        </div>` : "";
       const eksikBtnHtml = (res.eksikDersNolar && res.eksikDersNolar.length)
         ? `<div style="margin:8px 0;padding:10px;border-radius:12px;border:1px solid rgba(59,130,246,0.55);background:rgba(59,130,246,0.12);">
              <div class="sub" style="color:#bfdbfe;margin-bottom:6px;"><b>${res.eksikDersNolar.map(n => n + ". ders").join(", ")}</b> otomatik yerleşemedi; diğer dersleri kaydedip eksik dersi öncelikli günlerden tek dokunuşla ekleyebilirsiniz.</div>
@@ -9278,7 +9214,7 @@
         : "";
       const tatilEslesme = (res.plan || []).map((p, idx) => {
         const t = typeof resmiTatilBul === "function" ? resmiTatilBul(p.ders_tarihi) : null;
-        return t ? { no: idx + 1, tarih: p.ders_tarihi, ad: t.ad || "Resmî Tatil" } : null;
+        return t ? { no: ((res.bilgi || [])[idx] || {}).no || idx + 1, tarih: p.ders_tarihi, ad: t.ad || "Resmî Tatil" } : null;
       }).filter(Boolean);
       const tatilUyariHtml = tatilEslesme.length ? `
         <div id="planTatilUyari" style="margin-bottom:10px;padding:11px 12px;border-radius:12px;border:1px solid rgba(245,158,11,0.72);background:rgba(245,158,11,0.14);">
@@ -9295,13 +9231,13 @@
       $("planOnizleme").innerHTML = `
         <div class="card" style="background:var(--bg-elev);">
           ${tatilUyariHtml}
-          ${tasimKartHtml}
           ${eksikBtnHtml}
           <div class="card-title" style="margin-bottom:6px;">Ön İzleme (${res.plan.length} Ders)</div>
           ${res.uyarilar.length ? `<div class="sub" style="color:var(--amber-light);margin-bottom:8px;">${res.uyarilar.map(u => escHtml(u)).join("<br>")}</div>` : ""}
           ${res.plan.map((p, i) => {
             const m = motorBul(p.motosiklet_id);
-            return `<div class="sub">• ${i + 1}. ${isoToTr(p.ders_tarihi)} (${gunAdi(p.ders_tarihi)}) · ${p.baslangic_saati} · ${escHtml(p.asama)} · ${m ? escHtml(m.plaka || m.model) : "-"}</div>`;
+            const b = res.bilgi[i] || { no: i + 1, notlar: [] };
+            return `<div class="sub">• ${b.no}. ${isoToTr(p.ders_tarihi)} (${gunAdi(p.ders_tarihi)}) · ${p.baslangic_saati} · ${escHtml(p.asama)} · ${m ? escHtml(m.plaka || m.model) : "-"}${b.notlar.length ? ` · ${escHtml(b.notlar.join(" · "))}` : ""}</div>`;
           }).join("")}
         </div>`;
     };
@@ -9313,9 +9249,13 @@
       toast(`${dersNo}. ders için öncelikli (yarı dolu) gün ve saatler işaretlendi.`);
       openView("takvim");
     };
-    $("btnOnizle").onclick = () => planlamaOnizleCalistir(null);
+    $("btnOnizle").onclick = () => planlamaOnizleCalistir();
     $("btnOnayla").onclick = async () => {
       if (!state.onizleme.length || !state.user || state.planKaydediliyor) return;
+      const bayat = state.onizleme.some(r => state.dersler.some(d => d.durum !== "İPTAL EDİLDİ" && d.ders_tarihi === r.ders_tarihi
+        && String(d.baslangic_saati).slice(0, 5) === String(r.baslangic_saati).slice(0, 5)
+        && (String(d.motosiklet_id) === String(r.motosiklet_id) || String(d.aday_id) === String(r.aday_id))));
+      if (bayat) return toast("Ön izlemeden sonra program değişmiş. Ön izlemeyi yeniden oluşturun.");
       state.planKaydediliyor = true;
       $("btnOnayla").disabled = true;
       try {
@@ -9800,7 +9740,7 @@
           ctx.fillStyle = p.acc; ctx.font = "bold 12.5px -apple-system, sans-serif"; ctx.textAlign = "center";
           ctx.fillText(`${grp.length} Aday`, x + colW - 60, y + 32);
           ctx.textAlign = "left";
-          const endSlot = grp.length >= 10 ? "16:30" : (grp.length ? sinavSlotBitis(sinavAdaySaatGet(tarih, grp[grp.length - 1].aday.id, SINAV_SLOT_SAATLERI[grp.length - 1] || "16:00")) : "08:30");
+          const endSlot = (grp.length ? sinavSlotBitis(sinavAdaySaatGet(tarih, grp[grp.length - 1].aday.id, SINAV_SLOT_SAATLERI[grp.length - 1] || "16:00")) : "08:30");
           ctx.fillStyle = "#f8fafc"; ctx.fillRect(x + 1, y + 55, colW - 2, 32);
           ctx.fillStyle = "#334155"; ctx.font = "bold 12.5px -apple-system, sans-serif";
           ctx.fillText("Başlangıç: 08:30", x + 18, y + 76);
@@ -9820,7 +9760,7 @@
               ry += 40;
             }
             const sBas = sinavAdaySaatGet(tarih, it.aday.id, SINAV_SLOT_SAATLERI[idx] || "16:00");
-            const sBit = (idx === 9 && sBas === "16:00") ? "16:30" : sinavSlotBitis(sBas);
+            const sBit = sinavSlotBitis(sBas);
             ctx.fillStyle = "#b45309"; ctx.font = "bold 11.5px -apple-system, sans-serif";
             ctx.fillText(`${sBas}–${sBit}`, x + 14, ry + 24);
             ctx.fillStyle = "#0f172a"; ctx.font = "bold 13px -apple-system, sans-serif";
@@ -10217,8 +10157,8 @@
       $("sgListe").innerHTML = _subeSinavList.length ? _subeSinavList.map(g => {
         const gSay = Number(g.aday_sayisi) > 0 ? Number(g.aday_sayisi) : sinavUygunAdaylarHesapla(g.sinav_tarihi).length;
         const gSayYazi = gSay > 0 ? `${gSay} Aday` : "Sınav Mesaisi";
-        const gBas = String(g.mesai_baslangic || g.baslangic_saati || "07:00").slice(0,5);
-        const gBit = String(g.mesai_bitis || g.bitis_saati || "16:30").slice(0,5);
+        const gBas = String(g.mesai_baslangic || g.baslangic_saati || SINAV_MESAI_BASLANGIC).slice(0,5);
+        const gBit = String(g.mesai_bitis || g.bitis_saati || SINAV_MESAI_BITIS).slice(0,5);
         const bp = gBas.split(":").map(Number), ep = gBit.split(":").map(Number);
         const gSaat = Math.max(0, (ep[0] + (ep[1] || 0) / 60) - (bp[0] + (bp[1] || 0) / 60));
         const gUcret = Math.round(gSaat * guncelSinavUcret);
@@ -10235,17 +10175,17 @@
       const tur = $("sgTur").value;
       const ucretSaat = Number($("sgSaatUcretInput").value) || sinavSaatUcretiGet();
       const adaySayi = Math.max(0, parseInt($("sgAdaySayisi").value, 10) || 0);
-      let saat = 9.5, bitis = "16:30";
-      if (tur === "BES") { saat = 5; bitis = "12:00"; }
+      let saat = 9.5, bitis = SINAV_MESAI_BITIS;
+      if (tur === "BES") { saat = 5; bitis = "12:30"; }
       else if (tur === "ADAY") {
         const eff = Math.max(1, adaySayi);
         const dk = eff * 45 + (eff > 5 ? 45 : 0);
-        const topDk = 8 * 60 + 30 + dk;
-        saat = Math.max(1, (topDk - 7 * 60) / 60);
+        const topDk = 8 * 60 + 30 + dk + SINAV_PARK_DK; // sınav bitişi + motorları otoparka bırakma
+        saat = Math.max(1, (topDk - (7 * 60 + 30)) / 60);
         bitis = `${String(Math.floor(topDk / 60)).padStart(2, "0")}:${String(topDk % 60).padStart(2, "0")}`;
       }
       const toplam = Math.round(saat * ucretSaat);
-      $("sgCanliOzet").textContent = `Mesai: 07:00–${bitis} (${saat.toFixed(1)} saat) • Hesaplanan Ücret: ${fmtTL(toplam)}`;
+      $("sgCanliOzet").textContent = `Mesai: ${SINAV_MESAI_BASLANGIC}–${bitis} (${saat.toFixed(1)} saat) • Hesaplanan Ücret: ${fmtTL(toplam)}`;
       return { saat, bitis, toplam, ucretSaat, adaySayi };
     }
     $("sgTarih").onchange = renderSinavGorevleri;
@@ -10290,9 +10230,9 @@
           aday_id: adayId,
           sinav_tarihi: sgTarih,
           aday_sayisi: seciliCb.length || h.adaySayi,
-          baslangic_saati: "07:00",
+          baslangic_saati: SINAV_MESAI_BASLANGIC,
           bitis_saati: h.bitis,
-          mesai_baslangic: "07:00",
+          mesai_baslangic: SINAV_MESAI_BASLANGIC,
           mesai_bitis: h.bitis,
           saat_ucreti: h.ucretSaat,
           ucret: h.toplam
@@ -10667,8 +10607,10 @@
       secilenGunler.sort();
       const motor = adaySabitMotorBul(a.id);
       const sinif = adaySinifKodu(a.id);
+      if (!motor || !motorCalisiyorMu(motor)) return toast(motor ? motorYazilamazMesaji(motor) : "Adayın motosikleti tanımlı değil.");
       const kurs = state.kursKayitlari.find(k => String(k.aday_id) === String(a.id));
       const eklenen = [];
+      const atlanan = [];
       const motorPlaka = String(motor?.plaka || "").trim().toUpperCase();
       for (const g of secilenGunler) {
         const saatler = otoNormalSaatler(g);
@@ -10682,7 +10624,9 @@
             const prio = (adayVar || motorBusy) ? 99 : (list.length === 1 ? 0 : (list.length === 0 ? 1 : (list.length === 2 ? 2 : list.length + 2)));
             return { s: st, prio, c: list.length };
           })
-          .sort((x, y) => x.prio - y.prio || x.c - y.c || x.s.localeCompare(y.s))[0]?.s || "17:00";
+          .filter(x => x.prio < 99)
+          .sort((x, y) => x.prio - y.prio || x.c - y.c || x.s.localeCompare(y.s))[0]?.s;
+        if (!enBos) { atlanan.push(g); continue; }
         const hh = parseInt(enBos.split(":")[0], 10);
         eklenen.push({
           kullanici_id: state.user?.id,
@@ -10698,7 +10642,8 @@
           birim_ucret: Number(state.ayarlar.normal_ders_ucreti) || 380
         });
       }
-      if (!eklenen.length) { toast("Uygun iş günü bulunamadı."); return; }
+      if (!eklenen.length) { toast(atlanan.length ? "Seçilen günlerde adayın motosikleti dolu; ek ders yazılmadı." : "Uygun iş günü bulunamadı."); return; }
+      if (atlanan.length) alert(`Adayın motosikleti dolu olduğu için şu günlere ders yazılmadı: ${atlanan.map(g => isoToTr(g)).join(", ")}. Bu dersleri elle ekleyin.`);
       const eh = mevcutEhliyetBilgisi(a.notlar);
       const kaldiSinavRef = eh.kaldiSinavTarihi || String(adaySinavTarihi(a) || "").slice(0, 10) || bugun;
       const yeniEkToplam = (eh.ekDersVerildi || 0) + eklenen.length;
@@ -11031,7 +10976,7 @@
         if (Array.isArray(c.motosikletler)) state.motosikletler = c.motosikletler;
         if (Array.isArray(c.dersler)) state.dersler = c.dersler.sort(dersSaatKarsilastir);
         if (Array.isArray(c.ozelDersler)) state.ozelDersler = c.ozelDersler;
-        if (Array.isArray(c.sinavGorevleri)) state.sinavGorevleri = c.sinavGorevleri;
+        if (Array.isArray(c.sinavGorevleri)) state.sinavGorevleri = sinavMesaiDuzelt(c.sinavGorevleri);
         if (c.ayarlar && typeof c.ayarlar === "object") Object.assign(state.ayarlar, c.ayarlar);
         return true;
       } catch (_e) {
@@ -11103,7 +11048,7 @@
           if (!mR.error && Array.isArray(mR.data)) state.motosikletler = mR.data; else if (mR.error) _yukleHatalar.push("motosikletler: " + mR.error.message);
           if (!dR.error && Array.isArray(dR.data)) state.dersler = dR.data.sort(dersSaatKarsilastir); else if (dR.error) _yukleHatalar.push("dersler: " + dR.error.message);
           if (!oR.error && Array.isArray(oR.data)) state.ozelDersler = oR.data; else if (oR.error) _yukleHatalar.push("ozel_dersler: " + oR.error.message);
-          if (!sR.error && Array.isArray(sR.data)) state.sinavGorevleri = sR.data; else if (sR.error) _yukleHatalar.push("sinav_gorevleri: " + sR.error.message);
+          if (!sR.error && Array.isArray(sR.data)) state.sinavGorevleri = sinavMesaiDuzelt(sR.data); else if (sR.error) _yukleHatalar.push("sinav_gorevleri: " + sR.error.message);
           if (!ayR.error && ayR.data) Object.assign(state.ayarlar, ayR.data); else if (ayR.error) _yukleHatalar.push("ayarlar: " + ayR.error.message);
           if (_yukleHatalar.length === 0) {
             saveLocalDataCache(uid);
@@ -11591,7 +11536,12 @@
       }
       const yeniTarih = oneri.yeni_tarih || d.ders_tarihi;
       const yeniSaat = oneri.yeni_saat || String(d.baslangic_saati).slice(0, 5);
-      const yeniMotorId = oneri.yeni_motosiklet_id || d.motosiklet_id;
+      const sabitOneri = dersinSabitMotoru(d);
+      if (sabitOneri && oneri.yeni_motosiklet_id && String(oneri.yeni_motosiklet_id) !== String(sabitOneri.id)) {
+        return toast("İş kuralı engeli: Adayın motosikleti sabittir, başka motosiklete aktarılamaz.");
+      }
+      if (sabitOneri && !motorCalisiyorMu(sabitOneri)) return toast(motorYazilamazMesaji(sabitOneri));
+      const yeniMotorId = sabitOneri ? sabitOneri.id : (oneri.yeni_motosiklet_id || d.motosiklet_id);
       // Deterministik motor çakışma kontrolü
       const cakisan = state.dersler.find(x =>
         String(x.id) !== String(d.id) &&
@@ -11777,6 +11727,8 @@ Onaylıyor musunuz?`)) return;
                 <div class="gp-cand-info" onclick="adayProfilineGit('${d.aday_id}')" style="cursor:pointer;">
                   <div class="gp-cand-name">${escHtml(a?.ad_soyad || "Aday")}</div>
                   <div class="gp-cand-sub">${escHtml(mb.sinif)} • ${escHtml(modelOnly)} • ${escHtml(mb.plaka)}</div>
+                  <div>${dersNotEtiketleriHtml(d)}</div>
+                  ${ogrendiDugmesiHtml(d)}
                 </div>
                 <div class="gp-actions">
                   <button type="button" class="gp-act-btn ok ${isOk ? "active" : ""}" title="Geldi" onclick="v69GeldiAyarla('${d.id}', true)">✓</button>
@@ -11887,7 +11839,7 @@ Onaylıyor musunuz?`)) return;
 
           ctx.fillStyle = "#475569";
           ctx.font = "13.5px system-ui, -apple-system, sans-serif";
-          ctx.fillText(`${mb.sinif} • ${modelOnly} • ${mb.plaka}`, pad + 128, ry + 20);
+          ctx.fillText([mb.sinif, modelOnly, mb.plaka, disParkurNotu(d), bilmeyenNotu(d)].filter(Boolean).join(" • "), pad + 128, ry + 20);
 
           const tumAdayDers = (state.dersler || []).filter(x => String(x.aday_id) === String(d.aday_id) && x.durum !== "İPTAL EDİLDİ")
             .sort((x, z) => (x.ders_tarihi + x.baslangic_saati).localeCompare(z.ders_tarihi + z.baslangic_saati));
