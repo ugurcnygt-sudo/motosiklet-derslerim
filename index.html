@@ -2788,6 +2788,7 @@
     const state = {
       user: null,
       adaylar: [],
+      silinenAdaylar: [], // silinmiş ama verilmiş dersi (kazancı) olan adaylar: listelerde çıkmaz, raporlarda sayılır
       kursKayitlari: [],
       motosikletler: [],
       dersler: [],
@@ -2883,7 +2884,8 @@
 
     function adayBul(id) {
       const t = String(id || "").trim().toLowerCase();
-      return state.adaylar.find(a => String(a.id || "").trim().toLowerCase() === t) || null;
+      return state.adaylar.find(a => String(a.id || "").trim().toLowerCase() === t)
+        || state.silinenAdaylar.find(a => String(a.id || "").trim().toLowerCase() === t) || null;
     }
     function motorBul(id) {
       const t = String(id || "").trim().toLowerCase();
@@ -4115,6 +4117,11 @@
       return sinavDt;
     }
 
+    const silinmisAdayMi = (a) => /\[SILINDI:1\]/i.test(String(a?.notlar || ""));
+    function adaylariAyir(liste) {
+      state.adaylar = liste.filter(a => !silinmisAdayMi(a));
+      state.silinenAdaylar = liste.filter(silinmisAdayMi);
+    }
     function adayDurumTuru(a) {
       if (!a) return "aktif";
       if (a.arsivlendi) return "gecmis";
@@ -5876,7 +5883,8 @@
         const _a2SinirTk = aSinifiA2Sinir(ekleAday);
         const buSinif = (sinif === "A" && dersNo <= _a2SinirTk) ? "A2" : sinif;
         const tercihMotorId = adayDersMotoru(ekleAday.id, buSinif)?.id || null;
-        const saatHavuzu = [...new Set([...otoNormalSaatler(secili), ...DIS_PARKUR_SAATLER])];
+        // 21:00 yalnızca elle seçimde her zaman açıktır; otomatik plan bu saate ders yazmaz
+        const saatHavuzu = [...new Set([...otoNormalSaatler(secili), ...DIS_PARKUR_SAATLER, "21:00"])];
         const ekleBilmeyen1 = bilmeyenMi(ekleAday) && dersNo <= 2;
         const ekleBilmeyenIlk3 = bilmeyenMi(ekleAday) && dersNo <= 3 && mevcutDersSay < 7;
         const saatSecenekleri = saatHavuzu.map(s => {
@@ -5894,12 +5902,12 @@
           const musait = !adayZaten && ayniSaat.length < maxCap && Boolean(motor) && !bilmeyenCakisma && !bilmeyenDisYasak;
           const prioScore = !musait
             ? (bilmeyenDisYasak ? 97 : (bilmeyenCakisma ? 98 : 99))
-            : (isDisParkurSaat(s) ? 3 : (dorduncuKisiMi ? 4 : (ayniSaat.length === 1 ? 0 : (ayniSaat.length === 0 ? 1 : 2))));
+            : (isDisParkurSaat(s) ? 3 : s === "21:00" ? 5 : (dorduncuKisiMi ? 4 : (ayniSaat.length === 1 ? 0 : (ayniSaat.length === 0 ? 1 : 2))));
           return { s, cnt: ayniSaat.length, maxCap, adayZaten, bilmeyenCakisma, bilmeyenDisYasak, dorduncuKisiMi, motor, musait, prioScore };
         }).sort((a, b) => a.s.localeCompare(b.s));
 
         const degistirDers = state.takvimDegistirDersId ? state.dersler.find(x => String(x.id) === String(state.takvimDegistirDersId)) : null;
-        const tumStandartDolu = saatSecenekleri.every(x => !x.musait);
+        const tumStandartDolu = saatSecenekleri.filter(x => x.s !== "21:00").every(x => !x.musait);
         const ekSaatSecenekleri = ["14:00", "13:00", "21:00", "22:00", "12:00", "11:00", "10:00", "09:00", "15:00", "16:00"]
           .filter(h => !saatHavuzu.includes(h))
           .map(h => {
@@ -5909,7 +5917,7 @@
           }).join("");
         const ekSaatKutuHtml = `
           <div style="margin-top:8px;padding:10px;border-radius:10px;border:1px dashed rgba(245,158,11,0.65);background:rgba(245,158,11,0.08);">
-            <div style="font-size:12px;font-weight:800;color:#fbbf24;margin-bottom:6px;">⏰ ${tumStandartDolu ? "Tüm Standart Saatler Dolu — Ek Saat Aç" : "Manuel Ek Saat Aç (14:00 / 13:00 / 21:00...)"}</div>
+            <div style="font-size:12px;font-weight:800;color:#fbbf24;margin-bottom:6px;">⏰ ${tumStandartDolu ? "Tüm Standart Saatler Dolu — Ek Saat Aç" : "Manuel Ek Saat Aç (14:00 / 13:00 / 22:00...)"}</div>
             <div class="row" style="gap:8px;align-items:center;">
               <select id="takEkSaatSec" style="flex:1;min-width:130px;">${ekSaatSecenekleri}</select>
               <button type="button" class="btn btn-sm btn-amber" onclick="takvimEkSaatUygula('${ekleAday.id}','${secili}','${degistirDers ? degistirDers.id : ""}')">${degistirDers ? "🔄 Ek Saate Taşı" : "➕ Ek Saate Yaz"}</button>
@@ -5930,7 +5938,7 @@
               ${saatSecenekleri.map(x => {
                 const cls = !x.musait ? "disabled" : (x.prioScore === 0 ? "prio" : (x.dorduncuKisiMi ? "fourth" : "empty"));
                 const lbl = !x.musait ? (x.bilmeyenDisYasak ? "⛔ Bilmeyen ilk 3 derste Dış Parkur yok" : (x.adayZaten ? "Aday Bu Saatte" : (x.bilmeyenCakisma ? "⚠ Bu derste 1 bilmeyen aday mevcut" : (x.cnt >= x.maxCap ? "Saat Dolu" : "Motor Meşgul"))))
-                  : (x.prioScore === 0 ? "★ Öncelikli (2 Kişiye Tamamla)" : (x.prioScore === 1 ? "Boş Saat (Öncelikli)" : (x.prioScore === 2 ? "3. Kişi (Yer Kalmazsa)" : (x.dorduncuKisiMi ? "4. Kişi (Manuel)" : "Dış Parkur"))));
+                  : x.s === "21:00" ? `Ek Saat (elle)${x.cnt ? ` • ${x.cnt + 1}. kişi` : ""}` : (x.prioScore === 0 ? "★ Öncelikli (2 Kişiye Tamamla)" : (x.prioScore === 1 ? "Boş Saat (Öncelikli)" : (x.prioScore === 2 ? "3. Kişi (Yer Kalmazsa)" : (x.dorduncuKisiMi ? "4. Kişi (Manuel)" : "Dış Parkur"))));
                 const lblColor = !x.musait ? "#fca5a5" : (x.prioScore === 0 ? "#86efac" : (x.dorduncuKisiMi ? "#fbbf24" : "#93c5fd"));
                 const tikAction = degistirDers
                   ? `takvimDersDegistirKaydet('${degistirDers.id}','${secili}','${x.s}')`
@@ -7286,7 +7294,7 @@ const ORTAK = (() => {
         );
       };
       const genelAlternatif = uygunAlternatif(sinif);
-      const saatler = ["16:00", "17:00", "18:00", "19:00", "20:00"];
+      const saatler = ["16:00", "17:00", "18:00", "19:00", "20:00", "21:00"];
       const buAdayBitti = adayTamam || gelecekDersler.length === 0;
 
       $("genelModalBaslik").textContent = `Ders Kurtarma (${idx + 1}/${adaylar.length})`;
@@ -8275,7 +8283,7 @@ const ORTAK = (() => {
       const paket = {
         surum: "motosiklet-derslerim-yedek-v3",
         tarih: new Date().toISOString(),
-        adaylar: state.adaylar,
+        adaylar: [...state.adaylar, ...state.silinenAdaylar],
         kurs_kayitlari: state.kursKayitlari,
         motosikletler: state.motosikletler,
         dersler: state.dersler,
@@ -8305,7 +8313,7 @@ const ORTAK = (() => {
       if (!data || !Array.isArray(data.adaylar) || !Array.isArray(data.dersler)) return toast("Geçersiz yedek dosyası formatı.");
       if (!confirm(`Yedek (${String(data.tarih || "").slice(0, 10)}): ${data.adaylar.length} aday, ${data.dersler.length} ders, ${data.motosikletler?.length || 0} motor.\n\nYalnızca eksik olan kayıtlar geri eklenecek. Mevcut kayıtlar silinmez, değiştirilmez. Devam edilsin mi?`)) return;
       const tablolar = ["motosikletler", "adaylar", "kurs_kayitlari", "dersler", "ozel_dersler", "sinav_gorevleri"];
-      const varOlanlar = { motosikletler: state.motosikletler, adaylar: state.adaylar, kurs_kayitlari: state.kursKayitlari, dersler: state.dersler, ozel_dersler: state.ozelDersler, sinav_gorevleri: state.sinavGorevleri };
+      const varOlanlar = { motosikletler: state.motosikletler, adaylar: [...state.adaylar, ...state.silinenAdaylar], kurs_kayitlari: state.kursKayitlari, dersler: state.dersler, ozel_dersler: state.ozelDersler, sinav_gorevleri: state.sinavGorevleri };
       let eklenen = 0;
       const hatalar = [];
       for (const tablo of tablolar) {
@@ -8951,12 +8959,13 @@ const ORTAK = (() => {
       adayBekletDurumuDegistir(a.id, !eh.beklet);
     };
     window.tumAdaylariSilModal = () => {
-      const toplam = state.adaylar.length;
+      const toplam = state.adaylar.length + state.silinenAdaylar.length;
       if (!toplam) return toast("Silinecek kayıtlı aday bulunmuyor.");
       $("genelModalBaslik").textContent = "Tüm Adayları Sil";
       $("genelModalGovde").innerHTML = `
         <div class="sub" style="margin-bottom:14px;color:#fca5a5;">
-          Kayıtlı <b>${toplam} adayı</b> ve bunlara bağlı tüm ders, özel ders ve kurs kayıtlarını kalıcı olarak silmek istiyor musunuz? Bu işlem geri alınamaz.
+          Kayıtlı <b>${toplam} adayı</b> ve bunlara bağlı tüm ders, özel ders, sınav görevi ve kurs kayıtlarını kalıcı olarak silmek istiyor musunuz? Bu işlem geri alınamaz.
+          <br><br>⚠️ Bu düğme <b>deneme kayıtlarını temizlemek içindir: verdiğin derslerin kazancı da silinir.</b> Tek bir adayı silmek istiyorsan bunu adayın profilinden yap; orada kazancın kalır.
         </div>
         <div class="field" style="margin-bottom:12px;">
           <label>Önce Ayarlar'dan yedek alın. Onaylamak için SİL yazın (silerken de bir yedek indirmesi başlatılır)</label>
@@ -8984,7 +8993,9 @@ const ORTAK = (() => {
       state.dersler = [];
       state.ozelDersler = [];
       state.kursKayitlari = [];
+      state.sinavGorevleri = [];
       state.adaylar = [];
+      state.silinenAdaylar = [];
       state.programOnayMap = {};
       state.seciliAdayId = null;
       state.takvimDersEkleAdayId = null;
@@ -8994,16 +9005,30 @@ const ORTAK = (() => {
       toast("Tüm adaylar ve bağlı ders kayıtları silindi.");
       renderAktifSekme();
     };
+    // Saati gelmiş (iptal edilmemiş) dersler ve özel dersler verilmiş emektir: aday silinse de kazançta kalır
+    function adayKazancKayitlari(a) {
+      const bugun = bugunISO(), simdi = istanbulNow().totalMin;
+      const gecti = (x) => {
+        const t = String(x.ders_tarihi || "").slice(0, 10), [h, m] = String(x.baslangic_saati || "00:00").split(":").map(Number);
+        return t < bugun || (t === bugun && (h || 0) * 60 + (m || 0) <= simdi);
+      };
+      const sec = (liste) => liste.filter(x => String(x.aday_id) === String(a.id));
+      const dersler = sec(state.dersler), ozel = sec(state.ozelDersler);
+      const kalir = (x) => x.durum === "GELDİ" || (x.durum !== "İPTAL EDİLDİ" && gecti(x));
+      return { kalanDers: dersler.filter(kalir), silinecekDers: dersler.filter(x => !kalir(x)), kalanOzel: ozel.filter(kalir), silinecekOzel: ozel.filter(x => !kalir(x)) };
+    }
     window.adayKaliciSil = (adayId) => {
       const a = adayBul(adayId);
       if (!a) return;
-      $("genelModalBaslik").textContent = "Adayı Kalıcı Sil";
+      const k = adayKazancKayitlari(a), kalan = k.kalanDers.length + k.kalanOzel.length;
+      $("genelModalBaslik").textContent = "Adayı Sil";
       $("genelModalGovde").innerHTML = `
-        <div class="sub" style="margin-bottom:12px;">
-          <b>${escHtml(a.ad_soyad)}</b> adlı adayı, tüm derslerini, kurs kayıtlarını ve özel derslerini kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz.
+        <div class="sub" style="margin-bottom:12px;line-height:1.5;">
+          <b>${escHtml(a.ad_soyad)}</b> silinsin mi? Telefonu, notları ve bekleyen <b>${k.silinecekDers.filter(x => x.durum !== "İPTAL EDİLDİ").length}</b> dersi kalıcı olarak silinir. Bu işlem geri alınamaz.
+          ${kalan ? `<br><br>💰 Verdiğin <b>${kalan} ders</b> kazanç raporunda <b>kalır</b>, ödemen silinmez.` : ""}
         </div>
         <div class="row">
-          <button type="button" class="btn btn-red" style="flex:1;" onclick="adayKaliciSilOnayla('${a.id}')">Evet, Kalıcı Sil</button>
+          <button type="button" class="btn btn-red" style="flex:1;" onclick="adayKaliciSilOnayla('${a.id}')">Evet, Sil</button>
           <button type="button" class="btn" style="flex:1;" onclick="modalKapat('genelModal')">Vazgeç</button>
         </div>`;
       $("genelModal").classList.remove("hidden");
@@ -9012,18 +9037,45 @@ const ORTAK = (() => {
       const a = adayBul(adayId);
       if (!a) return;
       modalKapat("genelModal");
-      for (const tablo of ["dersler", "ozel_dersler", "kurs_kayitlari"]) {
-        const { error: araHata } = await db.from(tablo).delete().eq("aday_id", a.id);
-        if (araHata) return toast("Silme durduruldu: " + araHata.message);
+      const k = adayKazancKayitlari(a);
+      const gorevler = state.sinavGorevleri.filter(g => String(g.aday_id) === String(a.id));
+      const sil = async (tablo, liste) => {
+        for (let i = 0; i < liste.length; i += 100) {
+          const { error } = await db.from(tablo).delete().in("id", liste.slice(i, i + 100).map(x => x.id));
+          if (error) return error;
+        }
+        return null;
+      };
+      const dersHata = await sil("dersler", k.silinecekDers) || await sil("ozel_dersler", k.silinecekOzel);
+      if (dersHata) { toast("Silme durduruldu: " + dersHata.message); return yukleVeriler(); }
+      const gitti = new Set([...k.silinecekDers, ...k.silinecekOzel].map(x => String(x.id)));
+      state.dersler = state.dersler.filter(x => !gitti.has(String(x.id)));
+      state.ozelDersler = state.ozelDersler.filter(x => !gitti.has(String(x.id)));
+      const korunacak = k.kalanDers.length + k.kalanOzel.length + gorevler.length;
+      if (korunacak) {
+        // Kazanç kaydı olan aday: kişisel bilgileri temizlenir, listelerden çıkar; dersler ve sınav görevi raporda kalır
+        const veri = { telefon: null, notlar: `[SILINDI:1] [SUBE:${adaySubeKodu(a) === "AVCILAR" ? "AVCILAR" : "BEYLIKDUZU"}]`, arsivlendi: true, fotograf_url: null };
+        let { error } = await safeDbWrite("adaylar", "update", veri, "id", a.id);
+        if (error && /not-null/i.test(error.message || "")) ({ error } = await safeDbWrite("adaylar", "update", { ...veri, telefon: "" }, "id", a.id));
+        if (error) return toast("Aday silinemedi: " + error.message);
+        Object.assign(a, veri);
+        delete state.fotoCache[String(a.id)];
+        state.adaylar = state.adaylar.filter(x => String(x.id) !== String(a.id));
+        state.silinenAdaylar.push(a);
+      } else {
+        for (const tablo of ["kurs_kayitlari"]) {
+          const { error: araHata } = await db.from(tablo).delete().eq("aday_id", a.id);
+          if (araHata) return toast("Silme durduruldu: " + araHata.message);
+        }
+        const { error } = await db.from("adaylar").delete().eq("id", a.id);
+        if (error) return toast("Aday silinemedi: " + error.message);
+        state.kursKayitlari = state.kursKayitlari.filter(x => String(x.aday_id) !== String(a.id));
+        state.adaylar = state.adaylar.filter(x => String(x.id) !== String(a.id));
       }
-      const { error } = await db.from("adaylar").delete().eq("id", a.id);
-      if (error) return toast("Aday silinemedi: " + error.message);
-      state.dersler = state.dersler.filter(d => String(d.aday_id) !== String(a.id));
-      state.ozelDersler = state.ozelDersler.filter(o => String(o.aday_id) !== String(a.id));
-      state.kursKayitlari = state.kursKayitlari.filter(k => String(k.aday_id) !== String(a.id));
-      state.adaylar = state.adaylar.filter(x => String(x.id) !== String(a.id));
       if (String(state.seciliAdayId) === String(a.id)) { state.seciliAdayId = null; aktifAdayBarGuncelle(); }
-      toast(`${a.ad_soyad} kalıcı olarak silindi.`);
+      const verilen = k.kalanDers.length + k.kalanOzel.length;
+      toast(verilen ? `${a.ad_soyad} silindi. Verdiğin ${verilen} ders kazancında kaldı.` : `${a.ad_soyad} kalıcı olarak silindi.`);
+      if (state.user) saveLocalDataCache(state.user.id);
       adayListesineDon();
     };
 
@@ -9245,6 +9297,21 @@ const ORTAK = (() => {
       aktifAdayBarGuncelle();
       renderPlanlama($("planAday").value);
     };
+    // Bilgi amaçlıdır, hiçbir şeyi engellemez: sınava kadar normal saatlerde (17:00-20:00) kaç kişilik yer kaldı?
+    function sinavaKalanNormalYer(sinav) {
+      if (!sinav || (state.aktifSube || aktifSubeGet()) === "AVCILAR") return null;
+      const hafta = otoSinavHaftasi(sinav), simdi = istanbulNow().totalMin, say = {};
+      state.dersler.forEach(x => { if (x.durum !== "İPTAL EDİLDİ" && adaySubeKodu(adayBul(x.aday_id)) !== "AVCILAR") { const k = `${x.ders_tarihi}|${String(x.baslangic_saati).slice(0, 5)}`; say[k] = (say[k] || 0) + 1; } });
+      let yer = 0;
+      for (let g = bugunISO(), i = 0; g < sinav && i < 120; g = gunEkle(g, 1), i++) {
+        if (haftaSonuMu(g) || (!state.ayarlar.tatil_modu && resmiTatilBul(g))) continue;
+        ["17:00", "18:00", "19:00", "20:00"].forEach(h => {
+          if (g === bugunISO() && parseInt(h, 10) * 60 <= simdi) return;
+          yer += Math.max(0, (hafta.includes(g) ? OTO_KISI_SINAV_HAFTASI : OTO_KISI_NORMAL) - (say[`${g}|${h}`] || 0));
+        });
+      }
+      return yer;
+    }
     window.planlamaOnizleCalistir = () => {
       const adayId = $("planAday").value;
       if (!adayId) return toast("Aday seçin.");
@@ -9285,6 +9352,12 @@ const ORTAK = (() => {
           ${tatilUyariHtml}
           ${eksikBtnHtml}
           <div class="card-title" style="margin-bottom:6px;">Ön İzleme (${res.plan.length} Ders)</div>
+          ${(() => {
+            const snv = $("planSinavTarih").value || adaySinavTarihi(adayBul(adayId)) || "", yer = sinavaKalanNormalYer(snv);
+            if (yer === null) return "";
+            const kalan = Math.max(0, yer - res.plan.filter(x => ["17:00", "18:00", "19:00", "20:00"].includes(x.baslangic_saati)).length);
+            return `<div class="sub" style="margin-bottom:8px;">ℹ️ Bu plandan sonra ${isoToTr(snv)} sınavına kadar normal saatlerde <b>${kalan} kişilik yer</b> kalıyor (bir adaya en az 5 gerekir).${kalan < 5 ? " Yeni adaylar için elle 21:00 dahil ek saat açabilirsin." : ""}</div>`;
+          })()}
           ${res.uyarilar.length ? `<div class="sub" style="color:var(--amber-light);margin-bottom:8px;">${res.uyarilar.map(u => escHtml(u)).join("<br>")}</div>` : ""}
           ${res.plan.map((p, i) => {
             const m = motorBul(p.motosiklet_id);
@@ -11027,7 +11100,7 @@ const ORTAK = (() => {
         if (!raw) return false;
         const c = JSON.parse(raw);
         if (!c || typeof c !== "object") return false;
-        if (Array.isArray(c.adaylar)) state.adaylar = c.adaylar;
+        if (Array.isArray(c.adaylar)) adaylariAyir(c.adaylar);
         if (Array.isArray(c.kursKayitlari)) state.kursKayitlari = c.kursKayitlari;
         if (Array.isArray(c.motosikletler)) state.motosikletler = c.motosikletler;
         if (Array.isArray(c.dersler)) state.dersler = c.dersler.sort(dersSaatKarsilastir);
@@ -11045,7 +11118,7 @@ const ORTAK = (() => {
       try {
         localStorage.setItem(DATA_CACHE_PREFIX + uid, JSON.stringify({
           ts: Date.now(),
-          adaylar: state.adaylar,
+          adaylar: [...state.adaylar, ...state.silinenAdaylar],
           kursKayitlari: state.kursKayitlari,
           motosikletler: state.motosikletler,
           dersler: state.dersler,
@@ -11099,7 +11172,7 @@ const ORTAK = (() => {
             db.from("ayarlar").select("*").eq("kullanici_id", uid).maybeSingle()
           ]);
           const _yukleHatalar = [];
-          if (!aR.error && Array.isArray(aR.data)) state.adaylar = aR.data; else if (aR.error) _yukleHatalar.push("adaylar: " + aR.error.message);
+          if (!aR.error && Array.isArray(aR.data)) adaylariAyir(aR.data); else if (aR.error) _yukleHatalar.push("adaylar: " + aR.error.message);
           if (!kR.error && Array.isArray(kR.data)) state.kursKayitlari = kR.data; else if (kR.error) _yukleHatalar.push("kurs_kayitlari: " + kR.error.message);
           if (!mR.error && Array.isArray(mR.data)) state.motosikletler = mR.data; else if (mR.error) _yukleHatalar.push("motosikletler: " + mR.error.message);
           if (!dR.error && Array.isArray(dR.data)) state.dersler = dR.data.sort(dersSaatKarsilastir); else if (dR.error) _yukleHatalar.push("dersler: " + dR.error.message);

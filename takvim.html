@@ -1181,7 +1181,7 @@ const ORTAK = (() => {
           const tasinanAday = moveLesson ? adayMap[moveAdayId] : null;
           const defaultMoveHours = subeKod(tasinanAday) === "AVCILAR"
             ? ["10:00", "11:00", "12:00", "13:00", "14:00"]
-            : ["15:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
+            : ["15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00"];
           const renderHours = (moveLesson && !isWknd && !isExam)
             ? Array.from(new Set([...hours, ...defaultMoveHours])).sort()
             : hours;
@@ -1662,14 +1662,15 @@ const ORTAK = (() => {
       toast("Veriler alınamadı: " + ((rA.error || rM.error || rD.error).message));
       return;
     }
-    adaylar = rA.data || [];
+    const tumAdaylar = rA.data || [];
+    adaylar = tumAdaylar.filter((a) => !/\[SILINDI:1\]/i.test(String(a.notlar || ""))); // silinenler listede çıkmaz, eski dersinde adı görünür
     motorlar = rM.data || [];
     dersler = rD.data || [];
     sinavlar = rS.data || sinavlar;
     kurslar = (rK && rK.data) ? rK.data : kurslar;
     ayarlar = (rY && rY.data) ? rY.data : ayarlar;
     if (rY && rY.data) await ORTAK.cihazSenkron(db, uid, ayarlar);
-    adayMap = {}; adaylar.forEach((a) => { adayMap[a.id] = a; });
+    adayMap = {}; tumAdaylar.forEach((a) => { adayMap[a.id] = a; });
     motorMap = {}; motorlar.forEach((m) => { motorMap[m.id] = m; });
     const now = new Date();
     $("syncStatus").textContent = "Canlı senkron ✓ (" + pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ")";
