@@ -8427,8 +8427,7 @@ const ORTAK = (() => {
         } catch (_e) {}
       });
     }
-    window.tamYedekIndir = () => {
-      const paket = {
+    const yedekPaketi = () => ({
         surum: "motosiklet-derslerim-yedek-v3",
         tarih: new Date().toISOString(),
         adaylar: [...state.adaylar, ...state.silinenAdaylar],
@@ -8440,7 +8439,9 @@ const ORTAK = (() => {
         ayarlar: state.ayarlar,
         islem_gecmisi: islemGecmisiOku(),
         cihaz: cihazVerileriTopla()
-      };
+      });
+    window.tamYedekIndir = (hazir = null) => {
+      const paket = hazir || yedekPaketi();
       const blob = new Blob([JSON.stringify(paket, null, 2)], { type: "application/json;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -9123,29 +9124,40 @@ const ORTAK = (() => {
           Kayıtlı <b>${toplam} adayı</b> ve bunlara bağlı tüm ders, özel ders, sınav görevi ve kurs kayıtlarını kalıcı olarak silmek istiyor musunuz? Bu işlem geri alınamaz.
           <br><br>⚠️ Bu düğme <b>deneme kayıtlarını temizlemek içindir: verdiğin derslerin kazancı da silinir.</b> Tek bir adayı silmek istiyorsan bunu adayın profilinden yap; orada kazancın kalır.
         </div>
-        <div class="field" style="margin-bottom:12px;">
-          <label>Önce Ayarlar'dan yedek alın. Onaylamak için SİL yazın (silerken de bir yedek indirmesi başlatılır)</label>
-          <input type="text" id="tumSilOnayInput" autocomplete="off" placeholder="SİL" />
-        </div>
+        <div id="tumSilHata" class="sub" style="display:none;margin-bottom:12px;padding:10px;border-radius:10px;border:1px solid rgba(239,68,68,0.6);background:rgba(127,29,29,0.35);color:#fecaca;"></div>
         <div class="row" style="gap:10px;">
           <button type="button" class="btn" style="flex:1;" onclick="modalKapat('genelModal')">Vazgeç</button>
-          <button type="button" class="btn btn-red" style="flex:1;" onclick="tumAdaylariSilOnayla()">Hepsini Sil</button>
+          <button type="button" class="btn btn-red" id="tumSilBtn" style="flex:1;" onclick="tumAdaylariSilOnayla()">Hepsini Sil</button>
         </div>
       `;
       $("genelModal").classList.remove("hidden");
     };
+    // Düğmeye basınca doğrudan siler (kutuya yazı yazmak gerekmez). Silinenlerin yedeği sonuç penceresinden indirilebilir.
     window.tumAdaylariSilOnayla = async () => {
-      if (!state.user) return;
-      const onay = String($("tumSilOnayInput")?.value || "").trim().toLocaleUpperCase("tr-TR");
-      if (onay !== "SİL" && onay !== "SIL") return toast("Silmek için kutuya SİL yazın.");
-      tamYedekIndir();
-      const uid = state.user.id;
-      for (const tablo of ["dersler", "ozel_dersler", "kurs_kayitlari"]) {
-        const { error: araHata } = await db.from(tablo).delete().eq("kullanici_id", uid);
-        if (araHata) return toast("Silme durduruldu: " + araHata.message);
+      const btn = $("tumSilBtn"), uyari = $("tumSilHata");
+      if (btn?.disabled) return;
+      const hata = (m) => {
+        if (btn) { btn.disabled = false; btn.textContent = "Tekrar Dene"; }
+        if (uyari) { uyari.style.display = "block"; uyari.textContent = m; } else toast(m);
+      };
+      if (!state.user) return hata("Oturum kapalı. Çıkış yapıp yeniden giriş yap, sonra tekrar dene.");
+      if (navigator.onLine === false) return hata("İnternet yok. Bağlanınca tekrar dene, hiçbir şey silinmedi.");
+      if (btn) { btn.disabled = true; btn.textContent = "Siliniyor..."; }
+      if (uyari) uyari.style.display = "none";
+      const uid = state.user.id, sayi = state.adaylar.length + state.silinenAdaylar.length;
+      try {
+        const yedek = yedekPaketi();
+        // Bağlı kayıtlar önce, adaylar en son silinir
+        for (const [tablo, ad] of [["dersler", "Dersler"], ["ozel_dersler", "Özel dersler"], ["sinav_gorevleri", "Sınav görevleri"], ["kurs_kayitlari", "Kurs kayıtları"], ["adaylar", "Adaylar"]]) {
+          const { error } = await db.from(tablo).delete().eq("kullanici_id", uid);
+          if (error) { hata(`${ad} silinemedi. Bu yazının ekran görüntüsünü gönder: ${error.message}`); return yukleVeriler(); }
+        }
+        const { data: kalan, error: bakHata } = await db.from("adaylar").select("id").eq("kullanici_id", uid);
+        if (!bakHata && kalan?.length) { hata(`${kalan.length} aday veritabanında kaldı, silme izni vermedi. Bu yazının ekran görüntüsünü gönder.`); return yukleVeriler(); }
+        state.sonSilmeYedegi = yedek;
+      } catch (e) {
+        return hata("Bağlantı koptu, silme tamamlanmadı. Tekrar dene. (" + (e?.message || e) + ")");
       }
-      const { error } = await db.from("adaylar").delete().eq("kullanici_id", uid);
-      if (error) return toast("Adaylar silinemedi: " + error.message);
       state.dersler = [];
       state.ozelDersler = [];
       state.kursKayitlari = [];
@@ -9156,10 +9168,18 @@ const ORTAK = (() => {
       state.seciliAdayId = null;
       state.takvimDersEkleAdayId = null;
       saveLocal("moto_onay", state.programOnayMap);
-      modalKapat("genelModal");
+      smVeriYaz([]); // silinen adaylar sınav listelerinde de kalmasın
+      saveLocalDataCache(uid);
       aktifAdayBarGuncelle();
-      toast("Tüm adaylar ve bağlı ders kayıtları silindi.");
       renderAktifSekme();
+      $("genelModalBaslik").textContent = "✓ Silindi";
+      $("genelModalGovde").innerHTML = `
+        <div class="sub" style="margin-bottom:14px;line-height:1.5;"><b>${sayi} aday</b> ve bağlı bütün kayıtları silindi. Motosikletlerin ve ayarların duruyor.</div>
+        <div class="row" style="gap:10px;">
+          <button type="button" class="btn btn-green" style="flex:1;" onclick="modalKapat('genelModal')">Tamam</button>
+          <button type="button" class="btn" style="flex:1;" onclick="tamYedekIndir(state.sonSilmeYedegi)">Silinenlerin Yedeğini İndir</button>
+        </div>`;
+      $("genelModal").classList.remove("hidden");
     };
     // Saati gelmiş (iptal edilmemiş) dersler ve özel dersler verilmiş emektir: aday silinse de kazançta kalır
     function adayKazancKayitlari(a) {
@@ -9229,6 +9249,8 @@ const ORTAK = (() => {
         state.adaylar = state.adaylar.filter(x => String(x.id) !== String(a.id));
       }
       if (String(state.seciliAdayId) === String(a.id)) { state.seciliAdayId = null; aktifAdayBarGuncelle(); }
+      const smKalan = smVeriOku().filter(x => String(x.adayId) !== String(a.id) || x.sonuc);
+      if (smKalan.length !== smVeriOku().length) smVeriYaz(smKalan); // bekleyen sınav listesinden de çıkar
       const verilen = k.kalanDers.length + k.kalanOzel.length;
       toast(verilen ? `${a.ad_soyad} silindi. Verdiğin ${verilen} ders kazancında kaldı.` : `${a.ad_soyad} kalıcı olarak silindi.`);
       if (state.user) saveLocalDataCache(state.user.id);
