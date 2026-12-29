@@ -1,4 +1,4 @@
-const CACHE_NAME = "motosiklet-derslerim-v108";
+const CACHE_NAME = "motosiklet-derslerim-v109";
 const SHELL_ASSETS = ["./", "./index.html", "./takvim.html", "./manifest.json"];
 // Veritabanı kütüphanesi: internetsiz açılışta da hazır olsun
 const DB_KUTUPHANE = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
